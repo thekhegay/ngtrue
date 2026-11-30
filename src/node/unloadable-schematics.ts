@@ -247,10 +247,15 @@ interface DevkitImports {
   readonly toolsIndex: () => Promise<Imported>;
 }
 
+// Not a literal: 22.3 and later export only `./tools`, so a type-checker or
+// bundler resolving this path against an installed 22.3 refuses it. The two
+// literals above still name the package for the peer-dependency check.
+const TOOLS_INDEX = '@angular-devkit/schematics/tools/index.js';
+
 const DEVKIT: DevkitImports = {
   engine: () => import('@angular-devkit/schematics'),
   tools: () => import('@angular-devkit/schematics/tools'),
-  toolsIndex: () => import('@angular-devkit/schematics/tools/index.js'),
+  toolsIndex: () => import(/* @vite-ignore */ TOOLS_INDEX),
 };
 
 /**
