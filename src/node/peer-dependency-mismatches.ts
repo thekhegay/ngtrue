@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'n
 import { builtinModules, createRequire } from 'node:module';
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 
-import { importSpecifiers } from './import-specifiers.js';
+import { readImports } from './import-specifiers.js';
 import { dependencyRecord, readManifest } from './manifest.js';
 
 /** Options for {@link peerDependencyMismatches}. */
@@ -152,6 +152,15 @@ const DEFAULT_EXCLUDE = ['**/*.spec.ts', '**/*.test.ts', '**/*.d.ts', '**/fixtur
  * secondary entry point makes would pass unseen, and a peer that only it uses
  * would be reported as unused.
  *
+ * ## `@types` packages
+ *
+ * A declared `@types/x` (`@types/scope__name` for `@scope/name`) is the
+ * declaration of `x` when every import of `x` is type-only: `import type` or
+ * `export type … from`. There may be no package `x` at all, as with `geojson`.
+ * One value import of `x`, or one the source does not mark as type-only
+ * (`import { type A }`, `import('x').A`), and `x` itself has to be declared.
+ * Either way the `@types` package is used and not reported as unused.
+ *
  * ## A scan that read nothing is a finding
  *
  * When every file under `sourceDir` is excluded, or none is TypeScript, the
@@ -187,12 +196,15 @@ export function peerDependencyMismatches(options: PeerDependencyMismatchesOption
   }
 
   const imported = new Map<string, string[]>();
+  // The packages some import keeps in the JavaScript.
+  const atRunTime = new Set<string>();
   for (const file of scanned) {
-    for (const specifier of importSpecifiers(readFileSync(join(packageDir, file), 'utf8'))) {
+    for (const { specifier, typeOnly } of readImports(readFileSync(join(packageDir, file), 'utf8'))) {
       const name = packageOf(specifier);
-      if (name === null || ignored.has(name)) continue;
+      if (name === null) continue;
       if (self !== null && (name === self || specifier.startsWith(`${self}/`))) continue;
       imported.set(name, [...(imported.get(name) ?? []), file]);
+      if (!typeOnly) atRunTime.add(name);
     }
   }
 
@@ -203,14 +215,17 @@ export function peerDependencyMismatches(options: PeerDependencyMismatchesOption
   const problems: string[] = [];
 
   for (const [name, files] of [...imported].sort()) {
-    if (declared.has(name)) continue;
+    if (declared.has(name) || ignored.has(name)) continue;
+    if (!atRunTime.has(name) && declared.has(typesPackage(name))) continue;
     problems.push(
       `${name} is imported by ${files[0] as string}${files.length > 1 ? ` (and ${String(files.length - 1)} more)` : ''} and is declared nowhere in the manifest.`,
     );
   }
 
+  const typed = new Set([...imported.keys()].map(typesPackage));
+
   for (const name of [...declared].sort()) {
-    if (imported.has(name) || ignored.has(name)) continue;
+    if (imported.has(name) || typed.has(name) || ignored.has(name)) continue;
     const kind = name in peers ? 'a peer dependency' : 'a dependency';
     problems.push(`${name} is declared as ${kind} and no shipped source imports it.`);
   }
@@ -239,6 +254,11 @@ function packageOf(specifier: string): string | null {
   const parts = specifier.split('/');
   const name = specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] as string);
   return BUILTINS.has(name) ? null : name;
+}
+
+/** The package DefinitelyTyped publishes the types of `name` under. */
+function typesPackage(name: string): string {
+  return `@types/${name.startsWith('@') ? name.slice(1).replace('/', '__') : name}`;
 }
 
 function sources(dir: string, packageDir: string, excluded: (file: string) => boolean, out: string[] = []): string[] {

@@ -11,6 +11,8 @@ export const FIXTURES = {
   sound: `${here}/sound`,
   broken: `${here}/broken`,
   secondary: `${here}/secondary`,
+  typesSound: `${here}/types-sound`,
+  typesBroken: `${here}/types-broken`,
   noExports: `${here}/no-exports`,
   nameless: `${here}/nameless`,
   stylesheets: `${here}/stylesheets`,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { importSpecifiers } from './import-specifiers.js';
+import { importSpecifiers, readImports } from './import-specifiers.js';
 
 /**
  * The lexer behind `peerDependencyMismatches`, on strings rather than files.
@@ -28,6 +28,38 @@ describe('importSpecifiers', () => {
     ].join('\n');
 
     expect(importSpecifiers(source)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k']);
+  });
+
+  describe('`typeOnly`', () => {
+    it.each([
+      "import type A from 'a';",
+      "import type { A, B as C } from 'a';",
+      "import type{ A }from 'a';",
+      "import type * as a from 'a';",
+      "import type A = require('a');",
+      "export type { A } from 'a';",
+      "export type * from 'a';",
+      "export type * as a from 'a';",
+      "import type {\n  // of the whole statement\n  A,\n} from 'a';",
+    ])('is true of %s', source => {
+      expect(readImports(source)).toEqual([{ specifier: 'a', typeOnly: true }]);
+    });
+
+    it.each([
+      "import a from 'a';",
+      "import type from 'a';",
+      "import type, { B } from 'a';",
+      "import { type A } from 'a';",
+      "export { type A } from 'a';",
+      "export * from 'a';",
+      "import 'a';",
+      "const a = await import('a');",
+      "type A = import('a').A;",
+      "export type A = B; export * from 'a';",
+      "import type { B } from './b';\nimport A from 'a';",
+    ])('is false of %s', source => {
+      expect(readImports(source).find(found => found.specifier === 'a')).toEqual({ specifier: 'a', typeOnly: false });
+    });
   });
 
   describe('text that spells an import', () => {

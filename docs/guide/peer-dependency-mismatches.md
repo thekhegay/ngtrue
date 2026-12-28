@@ -75,6 +75,21 @@ behind an adapter — which feels like a dependency and is not one.
 For the cases neither a manifest nor a source scan can settle, `ignore` drops a
 package from both directions.
 
+## `@types` packages
+
+A declared `@types/x` (`@types/scope__name` for `@scope/name`) is the
+declaration of `x` when every import of `x` is type-only, and counts as used:
+
+```ts
+import type { Feature } from 'geojson'; // @types/geojson is enough
+export type { Point } from 'geojson';
+```
+
+One value import, and `x` itself has to be declared. `import { type A }` and
+`import('x').A` are read as value imports: the first stays in the JavaScript
+under `verbatimModuleSyntax`, and the second cannot be told from a dynamic
+import without a parser.
+
 ## How imports are found, and what that misses
 
 By lexing the source. Comments, string literals, template text and regular
