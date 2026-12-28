@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.0](https://github.com/thekhegay/ngtrue/compare/v0.4.0...v0.5.0) (2026-12-28)
+
+### Bug Fixes
+
+* judge refused imports, stars and re-exports more exactly ([aa78bd0](https://github.com/thekhegay/ngtrue/commit/aa78bd0e559ca55fe9fcf9322b9245a5a2028078))
+* **node:** accept a types package for type-only imports ([322625b](https://github.com/thekhegay/ngtrue/commit/322625b0d8d96cbe6b401e556f74d02be7370c47))
+* **node:** allow an indexed typeof that comes out as literals ([4de08ee](https://github.com/thekhegay/ngtrue/commit/4de08ee5aeca8df6d6c6d4c845f9536862ac4021))
+* **node:** expand every star of an exports target with the same text ([e79f78b](https://github.com/thekhegay/ngtrue/commit/e79f78bf67bf47669321b87a95e7a1dc2f7f225e))
+* **node:** follow extends to the exclude a build tsconfig inherits ([1d1e221](https://github.com/thekhegay/ngtrue/commit/1d1e22145462acf2e3e1cb4736de773857783f8a))
+* **node:** keep the tools/index.js fallback past the devkit 22.3 exports ([5379a9a](https://github.com/thekhegay/ngtrue/commit/5379a9a594829b8572f2f917d96d99bb18f5f7ec))
+* **node:** name the unresolved factory and the package a gap comes from ([7257336](https://github.com/thekhegay/ngtrue/commit/725733667356531b361d3c3457b7a45748864c59))
+* **node:** read secondary entry points for undeclared imports ([c1bbb19](https://github.com/thekhegay/ngtrue/commit/c1bbb19692dccadb1eedfcf23a687d436e34cc92))
+* **node:** report a package's own import that node refuses as a finding ([7982540](https://github.com/thekhegay/ngtrue/commit/798254010dd4da52fca1fd7836c2edded34de07c))
+* **node:** skip names re-exported from a dependency that is not installed ([3768b95](https://github.com/thekhegay/ngtrue/commit/3768b958d3635853c664b21791f311796ca63024))
+* **testing:** do not count a provider token as a second model ([140cf2b](https://github.com/thekhegay/ngtrue/commit/140cf2b887ed6c95d9c5014d49c099d96d128cd5))
+* **testing:** explain a control that throws on the default probe value ([014a8c3](https://github.com/thekhegay/ngtrue/commit/014a8c35bf538ef39ff49dfab318173206210e5d))
+* **testing:** try focus and blur for a touch output that cannot be emitted ([e88a846](https://github.com/thekhegay/ngtrue/commit/e88a846f1e1967c4f7ffa16bd2b3d3b355219042))
+
 ## [0.4.0](https://github.com/thekhegay/ngtrue/compare/v0.3.1...v0.4.0) (2026-11-20)
 
 ### Features
