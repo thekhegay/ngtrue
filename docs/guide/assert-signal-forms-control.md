@@ -328,7 +328,10 @@ from the form's side and has to leave the field pristine and reach the model;
 the second is written by the control and has to reach the field. That is right
 for a control whose model passes values through untouched — most of them. A
 control that coerces will rightly change an object, and that is a false failure
-rather than a defect. Give it values it keeps as written:
+rather than a defect. A control that cannot take an object at all, a date
+behind a pipe or a list in an `@for`, throws instead, and the failure says which
+value was written and quotes what was thrown. Give either one values it keeps as
+written:
 
 ```ts
 await assertSignalFormsControl(() => TestBed.createComponent(Host), { values: [1, 2] });

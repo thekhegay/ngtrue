@@ -34,8 +34,8 @@ export type SignalFormsControlRule =
 export class SignalFormsControlError extends Error {
   readonly rule: SignalFormsControlRule;
 
-  constructor(rule: SignalFormsControlRule, control: string, explanation: string) {
-    super(`ngtrue: ${control} is not a conforming Signal Forms control.\n\nrule: ${rule}\n\n${explanation}\n`);
+  constructor(rule: SignalFormsControlRule, control: string, explanation: string, options?: ErrorOptions) {
+    super(`ngtrue: ${control} is not a conforming Signal Forms control.\n\nrule: ${rule}\n\n${explanation}\n`, options);
     this.name = 'SignalFormsControlError';
     this.rule = rule;
   }
@@ -68,7 +68,10 @@ export interface SignalFormsControlOptions {
    * rightly not keep an anonymous object, and that is a false failure rather
    * than a defect. Pass two values it accepts. A `checked` model, and a `value`
    * model currently holding a boolean, need nothing: the probe flips the value
-   * it finds.
+   * it finds. A control that throws on the default, as a date pipe or an
+   * `@for` does on an object, is reported under the rule that was writing, with
+   * the control's own error as `cause`; one that throws on `values` throws as
+   * it would anywhere.
    *
    * The default never puts a clamp to work either, because an object is never
    * out of range: a clamp that compares leaves it alone, and one that does
@@ -489,8 +492,9 @@ export async function assertSignalFormsControl<T>(
   // the two are the same; under `transformedValue` they are not, and comparing
   // against `value` would report a working control as broken for doing exactly
   // what the schema asked.
-  model.set(outbound);
-  await flush(fixture);
+  await writeProbe(fixture, control, 'value-round-trip', outbound, source, () => {
+    model.set(outbound);
+  });
   if (!Object.is(state.controlValue(), outbound)) {
     throw new SignalFormsControlError(
       'value-round-trip',
@@ -615,8 +619,9 @@ async function requireWriteKeepsPristine<T>(
     );
   }
 
-  state.value.set(probe);
-  await flush(fixture);
+  await writeProbe(fixture, control, 'write-keeps-pristine', probe, source, () => {
+    state.value.set(probe);
+  });
   refuseNonInteractive(state, control, ` once the form has written ${show(probe)} into it`);
   if (state.dirty()) {
     throw new SignalFormsControlError(
@@ -627,6 +632,41 @@ async function requireWriteKeepsPristine<T>(
         `${WRITTEN_BACK}\n\n` +
         FIX_THE_DISPLAY +
         PROBE_HINT[source],
+    );
+  }
+}
+
+/**
+ * One write of a probe value, and the render that follows it.
+ *
+ * A template that expects a date or a list throws on the default probe, and
+ * what comes out is Angular's error about an object nobody in that code wrote:
+ * it reads as a bug in the control. So it is answered with where the object
+ * came from. A value of the caller's `values` is one they chose, and an error
+ * under it is theirs, passed on as it is.
+ */
+async function writeProbe<T>(
+  fixture: ComponentFixture<T>,
+  control: LocatedControl,
+  rule: SignalFormsControlRule,
+  probe: unknown,
+  source: ProbeSource,
+  write: () => void,
+): Promise<void> {
+  try {
+    write();
+    await flush(fixture);
+  } catch (error) {
+    if (source !== 'anonymous') throw error;
+    throw new SignalFormsControlError(
+      rule,
+      control.label,
+      `${control.name} threw once ${show(probe)} was written, so this rule could not be judged.\n\n` +
+        "That value is ngtrue's default probe, an anonymous object, which a control built for a\n" +
+        'date, a list or a number has no reason to accept. Pass `values`, two values the control\n' +
+        'is built for. What was thrown:\n\n' +
+        indent(messageOf(error)),
+      { cause: error },
     );
   }
 }
