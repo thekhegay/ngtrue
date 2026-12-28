@@ -109,7 +109,11 @@ export interface UnexportedTypesOptions {
  * decision. A name that does not resolve and came from anywhere else — a
  * dependency that is not installed, a global from an `@types` package the
  * program cannot see — is skipped, because nothing from a dependency is judged
- * whether it resolves or not.
+ * whether it resolves or not. That holds for a name the package's own file only
+ * passes on: `import { ChartData } from 'chart.js'; export type { ChartData }`,
+ * `export { ChartData } from 'chart.js'` or `export * from 'chart.js'`, with
+ * `chart.js` not installed. An `export *` of a missing dependency can hold any
+ * name, so a name looked for behind one is not judged either.
  *
  * ## Host directives
  *
@@ -462,6 +466,75 @@ function read(
     return undefined;
   };
 
+  /** The leftmost identifier of `entity`, and the one after it. */
+  const segments = (entity: TS.Node): readonly string[] => {
+    if (ts.isQualifiedName(entity)) return [...segments(entity.left), entity.right.text];
+    if (ts.isPropertyAccessExpression(entity)) return [...segments(entity.expression), entity.name.text];
+    return [entity.getText()];
+  };
+
+  /** The name `entity` asks its module for, which an import binding may have renamed. */
+  const soughtName = (entity: TS.Node, bound: boolean): string | undefined => {
+    const [first, second] = segments(entity);
+    if (!bound) return first;
+    let left = entity;
+    while (ts.isQualifiedName(left) || ts.isPropertyAccessExpression(left)) {
+      left = ts.isQualifiedName(left) ? left.left : left.expression;
+    }
+    const declaration = checker.getSymbolAtLocation(left)?.declarations?.[0];
+    if (declaration === undefined) return undefined;
+    if (ts.isImportSpecifier(declaration)) return (declaration.propertyName ?? declaration.name).text;
+    if (ts.isImportClause(declaration)) return 'default';
+    // `import * as T`: the module is asked for what follows the dot.
+    return second;
+  };
+
+  /**
+   * Whether the own module `literal` names gets `wanted` from a dependency that
+   * is not installed, directly or through more of the package's own files.
+   */
+  const passedOn = (literal: TS.StringLiteral, wanted: string, visited: Set<string>): boolean => {
+    const file = checker.getSymbolAtLocation(literal)?.declarations?.find(ts.isSourceFile);
+    if (file === undefined || visited.has(`${file.fileName}#${wanted}`)) return false;
+    visited.add(`${file.fileName}#${wanted}`);
+
+    const from = (specifier: TS.Expression, name: string): boolean => {
+      if (!ts.isStringLiteral(specifier)) return false;
+      if (own(specifier)) return passedOn(specifier, name, visited);
+      return checker.getSymbolAtLocation(specifier) === undefined;
+    };
+    /** `export { x }` or `export default x` of a name this file imported. */
+    const imported = (local: string): boolean =>
+      file.statements.some(statement => {
+        if (!ts.isImportDeclaration(statement) || statement.importClause === undefined) return false;
+        const { name, namedBindings } = statement.importClause;
+        if (name?.text === local) return from(statement.moduleSpecifier, 'default');
+        if (namedBindings === undefined) return false;
+        if (ts.isNamespaceImport(namedBindings)) {
+          return namedBindings.name.text === local && from(statement.moduleSpecifier, '*');
+        }
+        const element = namedBindings.elements.find(candidate => candidate.name.text === local);
+        return element !== undefined && from(statement.moduleSpecifier, (element.propertyName ?? element.name).text);
+      });
+
+    return file.statements.some(statement => {
+      if (ts.isExportAssignment(statement)) {
+        return wanted === 'default' && ts.isIdentifier(statement.expression) && imported(statement.expression.text);
+      }
+      if (!ts.isExportDeclaration(statement)) return false;
+      const { exportClause, moduleSpecifier } = statement;
+      // `export * from`, which may hold the name or may not.
+      if (exportClause === undefined) return moduleSpecifier !== undefined && from(moduleSpecifier, wanted);
+      if (ts.isNamespaceExport(exportClause)) {
+        return exportClause.name.text === wanted && moduleSpecifier !== undefined && from(moduleSpecifier, '*');
+      }
+      const element = exportClause.elements.find(candidate => candidate.name.text === wanted);
+      if (element === undefined) return false;
+      const local = (element.propertyName ?? element.name).text;
+      return moduleSpecifier === undefined ? imported(local) : from(moduleSpecifier, local);
+    });
+  };
+
   /** A name the package's own specifier brought in, and nothing answered to. */
   const dangling = (text: string, literal: TS.StringLiteral, specifier: string, owner: string, verb: string): void => {
     const why =
@@ -482,7 +555,10 @@ function read(
       // global the program cannot see, and nothing from there is judged.
       const literal = via ?? importedBy(entity);
       if (own(literal)) {
-        dangling(entity.getText(), literal, specifier, owner, verb);
+        const wanted = soughtName(entity, via === undefined);
+        if (wanted === undefined || !passedOn(literal, wanted, new Set())) {
+          dangling(entity.getText(), literal, specifier, owner, verb);
+        }
         return;
       }
       if (found === undefined) return;

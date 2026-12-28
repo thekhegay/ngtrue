@@ -38,6 +38,7 @@ export const FIXTURES = {
   unexportedWildcard: `${here}/unexported-wildcard`,
   unexportedStale: `${here}/unexported-stale`,
   unexportedLiterals: `${here}/unexported-literals`,
+  unexportedReexports: `${here}/unexported-reexports`,
   importsSound: `${here}/imports-sound`,
   importsBroken: `${here}/imports-broken`,
   importsUninstalled: `${here}/imports-uninstalled`,

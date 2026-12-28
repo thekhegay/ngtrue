@@ -153,6 +153,19 @@ describe('unexportedTypes', () => {
     ]);
   });
 
+  it('does not judge a name the package passes on from a dependency that is not installed', async () => {
+    // `named.d.ts` re-exports in each way there is, `star.d.ts` passes on
+    // everything, and `plain.d.ts` passes on an installed package only. What is
+    // left is the two names those modules really do not export.
+    const missing = (member: string, name: string, module: string) =>
+      `fixture-unexported-reexports: Widget.${member} names ${name}, which does not resolve — ` +
+      `'./${module}.js' exports nothing by that name.`;
+    expect(await unexportedTypes({ packageDir: FIXTURES.unexportedReexports })).toEqual([
+      missing('gone', 'Gone', 'plain'),
+      missing('lost', 'Lost', 'named'),
+    ]);
+  });
+
   it('cannot be told by `ignore` to exempt a name that does not resolve', async () => {
     const problems = await unexportedTypes({ packageDir: FIXTURES.unexportedDangling, ignore: ['BtnShape'] });
 

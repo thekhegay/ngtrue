@@ -65,6 +65,8 @@ type exported only through a pattern subpath and a subpath with no
 declarations, so what is read can be told apart from what is acknowledged;
 `unexported-literals/` indexes constants it does not export, with literals
 coming out of two of them and something that needs a name out of the rest.
+`unexported-reexports/` passes on names from packages nobody installed, and
+asks two of its own modules for a name neither has.
 
 `declarations-sound/` and `declarations-broken/` are little Angular libraries
 for `globalAttributeInputs`. Their sources are committed and their `dist/` is

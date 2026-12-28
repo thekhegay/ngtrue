@@ -64,6 +64,10 @@ The subpath itself still resolves, so nothing else notices, and a consumer
 under `skipLibCheck` gets `any` in its place without a word. `ignore` does not
 reach these: a missing file is never a decision.
 
+A name your package only passes on from a dependency that is not installed is
+not judged: `export type { ChartData }` after an import from `chart.js`,
+`export { ChartData } from 'chart.js'` or `export * from 'chart.js'`.
+
 ## Host directives
 
 A directive in the `hostDirectives` of an exported component or directive, or
