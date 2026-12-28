@@ -1,6 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { builtinModules } from 'node:module';
-import { join, posix, relative, resolve, sep } from 'node:path';
+import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 
 import { importSpecifiers } from './import-specifiers.js';
 import { dependencyRecord, readManifest } from './manifest.js';
@@ -12,7 +12,13 @@ export interface PeerDependencyMismatchesOptions {
   readonly packageDir: string;
   /**
    * The directory holding the sources that SHIP, relative to `packageDir` or
-   * absolute. Defaults to `src`.
+   * absolute. Given, it is the only directory read.
+   *
+   * Without it, `src` is read and, for every secondary entry point, the folder
+   * its entry file is in. A secondary entry point is a subfolder of
+   * `packageDir` with an `ng-package.json`, or a `package.json` with an
+   * `ngPackage` key, which is how ng-packagr finds one. `node_modules`, `dist`,
+   * `coverage` and dot folders are not searched.
    */
   readonly sourceDir?: string;
   /**
@@ -134,6 +140,14 @@ const DEFAULT_EXCLUDE = ['**/*.spec.ts', '**/*.test.ts', '**/*.d.ts', '**/fixtur
  * An alias that does look like a package — a tsconfig `paths` entry such as
  * `@app/*` — is read as one, because `paths` is not read; list it in `ignore`.
  *
+ * ## Secondary entry points
+ *
+ * Their sources ship in the same package and are declared by the same
+ * manifest, and they usually sit outside `src`: `testing/src/`, or `testing/`
+ * itself. With no `sourceDir` they are read as well, or an import that only a
+ * secondary entry point makes would pass unseen, and a peer that only it uses
+ * would be reported as unused.
+ *
  * ## A scan that read nothing is a finding
  *
  * When every file under `sourceDir` is excluded, or none is TypeScript, the
@@ -147,7 +161,6 @@ const DEFAULT_EXCLUDE = ['**/*.spec.ts', '**/*.test.ts', '**/*.d.ts', '**/fixtur
 export function peerDependencyMismatches(options: PeerDependencyMismatchesOptions): readonly string[] {
   const packageDir = resolve(options.packageDir);
   const manifest = readManifest(packageDir);
-  const sourceDir = resolve(packageDir, options.sourceDir ?? 'src');
 
   const excluded = matcher(
     options.tsconfig === undefined
@@ -157,10 +170,16 @@ export function peerDependencyMismatches(options: PeerDependencyMismatchesOption
   const ignored = new Set(options.ignore ?? []);
   const self = typeof manifest.name === 'string' ? manifest.name : null;
 
-  const scanned = sources(sourceDir, packageDir, excluded);
+  const sourceDirs =
+    options.sourceDir === undefined
+      ? [join(packageDir, 'src'), ...secondarySourceDirs(packageDir, excluded)]
+      : [resolve(packageDir, options.sourceDir)];
+  // A set, since a secondary entry point may sit inside `src`.
+  const scanned = [...new Set(sourceDirs.flatMap(dir => sources(dir, packageDir, excluded)))];
   if (scanned.length === 0) {
+    const read = sourceDirs.map(dir => fromPackageDir(packageDir, dir) || '.').join(', ');
     return [
-      `no shipped source was read: every TypeScript file under ${relative(packageDir, sourceDir) || '.'} is excluded, ` +
+      `no shipped source was read: every TypeScript file under ${read} is excluded, ` +
         'or there is none, so nothing was checked.',
     ];
   }
@@ -229,7 +248,7 @@ function sources(dir: string, packageDir: string, excluded: (file: string) => bo
   }
   for (const entry of entries) {
     const full = join(dir, entry.name);
-    const fromPackage = relative(packageDir, full).split(sep).join(posix.sep);
+    const fromPackage = fromPackageDir(packageDir, full);
     if (entry.isDirectory()) {
       if (entry.name !== 'node_modules') sources(full, packageDir, excluded, out);
     } else if (/\.[cm]?tsx?$/.test(entry.name) && !excluded(fromPackage)) {
@@ -237,6 +256,53 @@ function sources(dir: string, packageDir: string, excluded: (file: string) => bo
     }
   }
   return out;
+}
+
+function fromPackageDir(packageDir: string, path: string): string {
+  return relative(packageDir, path).split(sep).join(posix.sep);
+}
+
+/** Folders that hold installs and build output, where a manifest is never an entry point of this package. */
+const NOT_SEARCHED = new Set(['node_modules', 'dist', 'coverage']);
+
+/** The folder of each secondary entry point's entry file. */
+function secondarySourceDirs(
+  packageDir: string,
+  excluded: (file: string) => boolean,
+  dir: string = packageDir,
+  out: string[] = [],
+): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('.') || NOT_SEARCHED.has(entry.name)) continue;
+    const folder = join(dir, entry.name);
+    const entryFile = entryFileOf(folder);
+    if (entryFile !== null) {
+      const path = resolve(folder, entryFile);
+      // A library under `fixtures/` is test data, however complete it looks.
+      if (!excluded(fromPackageDir(packageDir, path))) out.push(dirname(path));
+    }
+    secondarySourceDirs(packageDir, excluded, folder, out);
+  }
+  return out;
+}
+
+/** The entry file ng-packagr would build from this folder, or `null` when it is no entry point. */
+function entryFileOf(folder: string): string | null {
+  const own = join(folder, 'ng-package.json');
+  let config: unknown;
+  if (existsSync(own)) {
+    config = JSON.parse(readJsonWithComments(own));
+  } else {
+    const manifest = join(folder, 'package.json');
+    // Read as text first: a folder's `package.json` that has nothing to do with
+    // ng-packagr is not this check's to refuse for being malformed.
+    if (!existsSync(manifest) || !readFileSync(manifest, 'utf8').includes('"ngPackage"')) return null;
+    config = (JSON.parse(readFileSync(manifest, 'utf8')) as { ngPackage?: unknown }).ngPackage;
+    if (config === undefined) return null;
+  }
+  const entryFile = (config as { lib?: { entryFile?: unknown } } | null)?.lib?.entryFile;
+  // ng-packagr's own default.
+  return typeof entryFile === 'string' ? entryFile : 'src/public_api.ts';
 }
 
 function excludeFrom(packageDir: string, tsconfig: string): readonly string[] {
