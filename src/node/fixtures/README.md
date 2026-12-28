@@ -19,7 +19,9 @@ importing something the manifest does not declare: one keeps its sources in
 of a `package.json`. Its `dist/` holds a copy of an entry point, which must not
 be read. `types-sound/` imports only the types of packages it declares as
 `@types/*`; `types-broken/` declares the same and imports a value too.
-`stylesheets/` is a package only a Sass compiler can import,
+`stars/` has targets with two `*`, which Node fills with one text: a component
+and its base behind one pattern, a file that pattern does not reach, and a
+second pattern that reaches nothing. `stylesheets/` is a package only a Sass compiler can import,
 which `unresolvableTypes` has to report as unprobed rather than pass.
 `stylesheets-sound/` holds the stylesheet subpaths that two real packages got
 reported for — ng-zorro-antd's `less` wildcards and angular-split's `css` theme

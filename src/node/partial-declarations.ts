@@ -357,7 +357,9 @@ export class PartialDeclarationReader {
       const head = target.subpath.slice(0, star);
       const tail = target.subpath.slice(star + 1);
       if (!subpath.startsWith(head) || !subpath.endsWith(tail) || subpath.length < head.length + tail.length) continue;
-      const file = javascript(target.target.replace('*', subpath.slice(head.length, subpath.length - tail.length)));
+      const matched = subpath.slice(head.length, subpath.length - tail.length);
+      // Every star, and by a function: a `$` in the name is text, not a group.
+      const file = javascript(target.target.replaceAll('*', () => matched));
       if (file !== null) return file;
     }
     return null;

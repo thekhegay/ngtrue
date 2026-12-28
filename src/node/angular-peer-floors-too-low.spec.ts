@@ -88,6 +88,16 @@ describe('angularPeerFloorsTooLow', () => {
     });
   });
 
+  it('reads the files a target with two stars serves, and no others', async () => {
+    // `card/unmatched.mjs` needs 99.0.0 and is behind no subpath.
+    expect(await angularPeerFloorsTooLow({ packageDir: FIXTURES.stars })).toEqual([
+      '@angular/core is a peer at "^21.0.0", which admits 21.0.0, and 1 partial declaration needs newer — ' +
+        'the highest, ɵɵngDeclareComponent in fesm2022/card/card.mjs, has minVersion 22.0.0 ' +
+        '(published with Angular 22.0.0), which the linker of any Angular below 22.0.0 refuses, ' +
+        'so the floor has to be at least 22.0.0.',
+    ]);
+  });
+
   describe('reports what it could not measure, rather than passing it', () => {
     it('says so when the build is full compilation and carries no declarations', async () => {
       // An empty list here would read as "the range fits", about a package

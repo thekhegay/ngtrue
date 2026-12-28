@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 
-import { dependencyRecord, exportTargets, readManifest } from './manifest.js';
+import { dependencyRecord, exportTargets, readManifest, starPattern } from './manifest.js';
 
 /**
  * Options for {@link angularPeerFloorsTooLow}.
@@ -354,17 +354,15 @@ function resolveRelative(packageDir: string, from: string, specifier: string): s
 }
 
 /**
- * Every file a single-`*` target expands to. Node's rule is that `*` stands
+ * Every file a `*` target expands to. Node's rule is that `*` stands
  * for any substring, slashes included, so the walk starts at the deepest
  * directory the prefix fixes and matches on the path relative to the package.
  * `node_modules` is not walked: a target like `./*` would otherwise read every
  * dependency of a package checked from its repository root.
  */
 function wildcardMatches(packageDir: string, target: string): string[] {
-  const pattern = target.slice(2);
-  const star = pattern.indexOf('*');
-  const prefix = pattern.slice(0, star);
-  const suffix = pattern.slice(star + 1);
+  const pattern = starPattern(target);
+  const prefix = target.slice(2, target.indexOf('*'));
   const matches: string[] = [];
 
   const walk = (dir: string): void => {
@@ -381,7 +379,7 @@ function wildcardMatches(packageDir: string, target: string): string[] {
         continue;
       }
       const path = relative(packageDir, full).split(sep).join(posix.sep);
-      if (path.length >= prefix.length + suffix.length && path.startsWith(prefix) && path.endsWith(suffix)) {
+      if (pattern.test(path)) {
         matches.push(full);
       }
     }

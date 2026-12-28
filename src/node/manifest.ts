@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, posix, sep } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
 
 /**
  * The parts of a `package.json` the checks in this entry point read.
@@ -143,21 +143,30 @@ export function dependencyRecord(value: unknown): Readonly<Record<string, string
 }
 
 /**
- * The files a single-`*` target expands to, as absolute paths.
+ * The paths a target with `*` stands for, relative to the package. Node writes
+ * one text into every star, slashes included, so each later star has to match
+ * what the first one did.
+ */
+export function starPattern(target: string): RegExp {
+  const [head, ...rest] = target
+    .slice(2)
+    .split('*')
+    .map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`^${head as string}(.*)${rest.join('\\1')}$`, 's');
+}
+
+/**
+ * The files a `*` target expands to, as absolute paths.
  *
  * Walks the fixed prefix directory rather than globbing, so there is no pattern
- * dialect to get wrong: Node's own rule is that `*` stands for any substring,
- * including slashes.
+ * dialect to get wrong.
  */
 export function filesMatching(packageDir: string, target: string): readonly string[] {
-  const relative = target.slice(2);
-  const star = relative.indexOf('*');
-  const prefix = relative.slice(0, star);
-  const suffix = relative.slice(star + 1);
+  const prefix = target.slice(2, target.indexOf('*'));
   const root = join(packageDir, prefix.slice(0, prefix.lastIndexOf('/') + 1));
   if (!existsSync(root)) return [];
 
-  const head = prefix.slice(prefix.lastIndexOf('/') + 1);
+  const pattern = starPattern(target);
   const found: string[] = [];
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -166,10 +175,7 @@ export function filesMatching(packageDir: string, target: string): readonly stri
         walk(full);
         continue;
       }
-      const fromRoot = full.slice(root.length).split(sep).join(posix.sep);
-      if (fromRoot.startsWith(head) && fromRoot.endsWith(suffix) && fromRoot.length >= head.length + suffix.length) {
-        found.push(full);
-      }
+      if (pattern.test(relative(packageDir, full).split(sep).join(posix.sep))) found.push(full);
     }
   };
   walk(root);
