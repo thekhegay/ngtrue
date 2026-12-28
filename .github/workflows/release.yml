@@ -72,7 +72,7 @@ jobs:
           fi
 
       # A feat or fix merged after the release pull request was cut would ship
-      # with no line in CHANGELOG.md. The cure is Release PR again, same bump.
+      # with no line in CHANGELOG.md. The cure is in scripts/release.mjs.
       - name: Check the changelog names everything that ships
         run: npm run release:check
 
