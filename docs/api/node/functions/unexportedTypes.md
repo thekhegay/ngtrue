@@ -4,7 +4,7 @@
 
 > **unexportedTypes**(`options`): `Promise`\<readonly `string`[]\>
 
-Defined in: [src/node/unexported-types.ts:229](https://github.com/thekhegay/ngtrue/blob/main/src/node/unexported-types.ts#L229)
+Defined in: [src/node/unexported-types.ts:237](https://github.com/thekhegay/ngtrue/blob/main/src/node/unexported-types.ts#L237)
 
 Every public member whose type names a declaration that no subpath of the
 package exports, as one sentence each. An empty array is a pass.
@@ -77,7 +77,11 @@ the file, and no other check here would notice: the subpath itself resolves.
 decision. A name that does not resolve and came from anywhere else — a
 dependency that is not installed, a global from an `@types` package the
 program cannot see — is skipped, because nothing from a dependency is judged
-whether it resolves or not.
+whether it resolves or not. That holds for a name the package's own file only
+passes on: `import { ChartData } from 'chart.js'; export type { ChartData }`,
+`export { ChartData } from 'chart.js'` or `export * from 'chart.js'`, with
+`chart.js` not installed. An `export *` of a missing dependency can hold any
+name, so a name looked for behind one is not judged either.
 
 ## Host directives
 
@@ -115,6 +119,10 @@ private API and covers every `ɵcmp` and `ɵfac` the compiler emits;
 `implements` clauses, since a class re-declares every member an interface
 promises and the interface's name is never needed to use it; and the operand
 of `keyof`, whose result is a union of literal keys with no name left in it.
+The object of `(typeof SIZES)[number]` or `(typeof MAP)[keyof typeof MAP]` is
+skipped on the same grounds when the whole access comes out as literals: the
+consumer names the union through the alias and never needs `SIZES`. Where it
+comes out as an object, or as members of an enum, it is read like any other.
 A type exported under an alias whose whole body is a bare reference —
 `export type A = B` — makes `B` nameable as `A`, and is counted that way.
 

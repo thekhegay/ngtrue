@@ -83,6 +83,10 @@ shape ng-zorro-antd ships. `declarations-headless/` is a library of attribute
 directives and an abstract base, nothing on a custom element, which has to be
 told that and not that it was compiled in full mode.
 
+`declarations-crossing/` applies a host directive and a base of
+`node_modules/@fixture/gappy/`, hand-written, each with a gap of its own that
+the finding has to place in that package.
+
 `node_modules/@fixture/cdk/` is what they depend on, built the same way and
 installed where Node finds it from them, the part `@angular/cdk` plays for
 Material: a base that binds `title` away and one that does not, a host directive

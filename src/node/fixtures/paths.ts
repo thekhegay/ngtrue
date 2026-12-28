@@ -48,6 +48,7 @@ export const FIXTURES = {
   declarationsSound: `${here}/declarations-sound`,
   declarationsBroken: `${here}/declarations-broken`,
   declarationsHeadless: `${here}/declarations-headless`,
+  declarationsCrossing: `${here}/declarations-crossing`,
   angularSound: `${here}/angular-sound`,
   angularTransitive: `${here}/angular-transitive`,
   angularFloorLow: `${here}/angular-floor-low`,

@@ -451,7 +451,7 @@ class SurfaceReader {
     if (this.#open.has(declaration)) return EMPTY;
     this.#open.add(declaration);
 
-    const name = declaration.className;
+    const name = this.#owner(declaration.className, reader);
     const surface: MutableSurface = { own: [], exposed: [], bound: new Set(declaration.hostProperties), gaps: [] };
 
     if (declaration.inputs === null) {
@@ -492,7 +492,7 @@ class SurfaceReader {
     use: HostDirectiveUse,
     into: MutableSurface,
   ): void {
-    const owner = declaration.className;
+    const owner = this.#owner(declaration.className, reader);
     const target = this.#installed.locate(reader, declaration.module, use.expression);
 
     if (target.kind === 'class' && target.declaration !== null) {
@@ -552,16 +552,18 @@ class SurfaceReader {
 
     if (node === null) {
       if (declaration.usesInheritance) {
-        into.gaps.push(`${owner} extends a class, and the class behind its partial declaration could not be located`);
+        const who = this.#owner(owner, at);
+        into.gaps.push(`${who} extends a class, and the class behind its partial declaration could not be located`);
       }
       return;
     }
 
     for (let base = at.baseOf(node); base !== undefined;) {
       const target = this.#installed.locate(at, module, base);
+      const who = this.#owner(owner, at);
       if (target.kind === 'missing') {
         into.gaps.push(
-          `${owner} extends ${target.name} from ${target.specifier}, and a base class's inputs become its ` +
+          `${who} extends ${target.name} from ${target.specifier}, and a base class's inputs become its ` +
             `subclass's own — those cannot be read, because ${this.#notInstalled(target)}`,
         );
         return;
@@ -569,8 +571,8 @@ class SurfaceReader {
       if (target.kind === 'unresolved') {
         into.gaps.push(
           target.imported === undefined
-            ? `${owner} extends ${target.name}, which could not be followed to a class`
-            : `${owner} extends ${target.name} from ${target.imported.specifier}, which could not be followed to ` +
+            ? `${who} extends ${target.name}, which could not be followed to a class`
+            : `${who} extends ${target.name} from ${target.imported.specifier}, which could not be followed to ` +
                 `a class in ${target.imported.from}`,
         );
         return;
@@ -593,7 +595,7 @@ class SurfaceReader {
       // nothing, and every input it declares would pass unread.
       if (target.module.fullyCompiled.has(target.node)) {
         into.gaps.push(
-          `${owner} extends ${named(target, reader)}, which was compiled in full mode, and a base class's inputs ` +
+          `${who} extends ${named(target, reader)}, which was compiled in full mode, and a base class's inputs ` +
             "become its subclass's own — a full-mode definition is code for the runtime rather than a partial " +
             'declaration, so they cannot be read',
         );
@@ -605,6 +607,11 @@ class SurfaceReader {
       at = target.reader;
       base = at.baseOf(node);
     }
+  }
+
+  /** The class a gap is about, with its package when that is not the one being checked. */
+  #owner(className: string, reader: PartialDeclarationReader): string {
+    return reader === this.#root ? className : `${className} (${reader.label})`;
   }
 
   #notInstalled(target: Extract<Located, { kind: 'missing' }>): string {

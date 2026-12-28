@@ -2,7 +2,7 @@
 
 # Interface: SignalFormsControlOptions
 
-Defined in: [src/testing/signal-forms-control.ts:48](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L48)
+Defined in: [src/testing/signal-forms-control.ts:49](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L49)
 
 Options for [assertSignalFormsControl](../functions/assertSignalFormsControl.md).
 
@@ -16,7 +16,7 @@ Options for [assertSignalFormsControl](../functions/assertSignalFormsControl.md)
 
 > `readonly` `optional` **selector?**: `string`
 
-Defined in: [src/testing/signal-forms-control.ts:54](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L54)
+Defined in: [src/testing/signal-forms-control.ts:55](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L55)
 
 CSS selector for the element carrying `[formField]`, when the fixture binds
 more than one. Without it the fixture must hold exactly one bound control —
@@ -28,7 +28,7 @@ guessing between two would make the result depend on template order.
 
 > `readonly` `optional` **values?**: readonly \[`unknown`, `unknown`\]
 
-Defined in: [src/testing/signal-forms-control.ts:79](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L79)
+Defined in: [src/testing/signal-forms-control.ts:83](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L83)
 
 Two distinct values to drive the value rules with, for a control that does
 not pass its value through untouched. The first is written from the form's
@@ -43,7 +43,10 @@ trims a string, coerces a number, refuses an unparseable entry — will
 rightly not keep an anonymous object, and that is a false failure rather
 than a defect. Pass two values it accepts. A `checked` model, and a `value`
 model currently holding a boolean, need nothing: the probe flips the value
-it finds.
+it finds. A control that throws on the default, as a date pipe or an
+`@for` does on an object, is reported under the rule that was writing, with
+the control's own error as `cause`; one that throws on `values` throws as
+it would anywhere.
 
 The default never puts a clamp to work either, because an object is never
 out of range: a clamp that compares leaves it alone, and one that does

@@ -402,7 +402,12 @@ function loadCollection(engine: Engine, collectionName: string, field: string, n
       factory = (engine.createSchematic(entry, collection, true).description as { readonly factoryFn?: unknown })
         .factoryFn;
     } catch (error) {
-      problems.push(`${label} does not load — ${messageOf(error)}`);
+      // The devkit's sentence for this one names the schematic and not what it
+      // looked for, which is written only in the collection file.
+      const ref = schematics[entry]?.factory;
+      const unresolved = (error as Error | null)?.constructor?.name === 'FactoryCannotBeResolvedException';
+      const looked = unresolved && typeof ref === 'string' ? ` Its factory is "${ref}".` : '';
+      problems.push(`${label} does not load — ${messageOf(error)}${looked}`);
       continue;
     }
     if (typeof factory !== 'function') {

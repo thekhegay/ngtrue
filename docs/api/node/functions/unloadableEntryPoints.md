@@ -4,7 +4,7 @@
 
 > **unloadableEntryPoints**(`options`): `Promise`\<readonly `string`[]\>
 
-Defined in: [src/node/unloadable-entry-points.ts:189](https://github.com/thekhegay/ngtrue/blob/main/src/node/unloadable-entry-points.ts#L189)
+Defined in: [src/node/unloadable-entry-points.ts:199](https://github.com/thekhegay/ngtrue/blob/main/src/node/unloadable-entry-points.ts#L199)
 
 Every entry point of a built package that throws while it is imported —
 unlinked, in a fresh Node process with no DOM — as one sentence each. An
@@ -99,17 +99,27 @@ global Node does not define as the server failure. A top-level `await` that
 never settles is a finding too: Node gives up on it, and a consumer's import
 waits forever.
 
+So is an import of the package's OWN that Node's loader refuses: a relative
+path without an extension or to a folder, or a `#` specifier that `imports`
+does not define, written in a file of the package. A bundler fills in the
+extension or the index, or reads a tsconfig `paths`, so the build passes,
+and `ng test` of every consumer fails, because Angular's test builder leaves
+packages to Node
+([gridatek/semantic-components#1605](https://github.com/gridatek/semantic-components/issues/1605)).
+
 ## What is reported as not probed
 
 Reported, so an empty array still means everything was imported, and
 `ignore` can acknowledge each:
 
-- **What Node's loader refuses before any of the code runs** — a package that
-  does not resolve (declared or not), a file extension or a directory import
-  Node does not accept, JSON imported without `with { type: 'json' }`, a named
-  import a CommonJS module does not expose to Node. A bundler resolves and
-  links by rules of its own, and a server build bundles its dependencies, so
-  Node's refusal alone does not say a consumer's import fails.
+- **What Node's loader refuses before any of the code runs**, other than the
+  package's own imports above - another package that does not resolve
+  (declared or not) or a path inside one, an extension Node does not know,
+  JSON imported without `with { type: 'json' }`, a named import a CommonJS
+  module does not expose to Node, and whatever a dependency imports. A
+  bundler resolves and links by rules of its own, and a server build bundles
+  its dependencies, so Node's refusal alone does not say a consumer's import
+  fails.
 - **An import that had not finished when `timeout` ran out.**
 - **A pattern subpath**, which stands for files that cannot be imported by
   its literal name. List them literally, or acknowledge the pattern.

@@ -2,7 +2,7 @@
 
 # Class: SignalFormsControlError
 
-Defined in: [src/testing/signal-forms-control.ts:33](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L33)
+Defined in: [src/testing/signal-forms-control.ts:34](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L34)
 
 ## Since
 
@@ -16,9 +16,9 @@ Defined in: [src/testing/signal-forms-control.ts:33](https://github.com/thekhega
 
 ### Constructor
 
-> **new SignalFormsControlError**(`rule`, `control`, `explanation`): `SignalFormsControlError`
+> **new SignalFormsControlError**(`rule`, `control`, `explanation`, `options?`): `SignalFormsControlError`
 
-Defined in: [src/testing/signal-forms-control.ts:36](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L36)
+Defined in: [src/testing/signal-forms-control.ts:37](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L37)
 
 #### Parameters
 
@@ -33,6 +33,10 @@ Defined in: [src/testing/signal-forms-control.ts:36](https://github.com/thekhega
 ##### explanation
 
 `string`
+
+##### options?
+
+`ErrorOptions`
 
 #### Returns
 
@@ -70,7 +74,7 @@ not capture any frames.
 
 > `readonly` **rule**: [`SignalFormsControlRule`](../type-aliases/SignalFormsControlRule.md)
 
-Defined in: [src/testing/signal-forms-control.ts:34](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L34)
+Defined in: [src/testing/signal-forms-control.ts:35](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L35)
 
 ***
 

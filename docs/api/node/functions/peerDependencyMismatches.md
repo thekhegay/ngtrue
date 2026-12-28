@@ -4,7 +4,7 @@
 
 > **peerDependencyMismatches**(`options`): readonly `string`[]
 
-Defined in: [src/node/peer-dependency-mismatches.ts:147](https://github.com/thekhegay/ngtrue/blob/main/src/node/peer-dependency-mismatches.ts#L147)
+Defined in: [src/node/peer-dependency-mismatches.ts:174](https://github.com/thekhegay/ngtrue/blob/main/src/node/peer-dependency-mismatches.ts#L174)
 
 Every package a shipped source imports and the manifest does not declare, and
 every dependency the manifest declares and no shipped source imports, as one
@@ -83,6 +83,23 @@ text the lexer ever takes for code has to spell a plausible package name to
 reach a finding, which `${edge.from}` and `), path.getAttribute(` never do.
 An alias that does look like a package — a tsconfig `paths` entry such as
 `@app/*` — is read as one, because `paths` is not read; list it in `ignore`.
+
+## Secondary entry points
+
+Their sources ship in the same package and are declared by the same
+manifest, and they usually sit outside `src`: `testing/src/`, or `testing/`
+itself. With no `sourceDir` they are read as well, or an import that only a
+secondary entry point makes would pass unseen, and a peer that only it uses
+would be reported as unused.
+
+## `@types` packages
+
+A declared `@types/x` (`@types/scope__name` for `@scope/name`) is the
+declaration of `x` when every import of `x` is type-only: `import type` or
+`export type … from`. There may be no package `x` at all, as with `geojson`.
+One value import of `x`, or one the source does not mark as type-only
+(`import { type A }`, `import('x').A`), and `x` itself has to be declared.
+Either way the `@types` package is used and not reported as unused.
 
 ## A scan that read nothing is a finding
 

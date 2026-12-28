@@ -4,7 +4,7 @@
 
 > **assertSignalFormsControl**\<`T`\>(`subject`, `options?`): `Promise`\<`void`\>
 
-Defined in: [src/testing/signal-forms-control.ts:351](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L351)
+Defined in: [src/testing/signal-forms-control.ts:360](https://github.com/thekhegay/ngtrue/blob/main/src/testing/signal-forms-control.ts#L360)
 
 Assert that a candidate control is wired to Angular's Signal Forms, and fail
 naming the rule that broke.
@@ -137,7 +137,8 @@ follow Angular's resolution rather than any one class:
   directive that holds it.
 - **`single-model` counts the template's directives, not host directives.** A
   host directive's unexposed model is invisible to Angular, so it is not a
-  rival to the component's.
+  rival to the component's. Neither is a class that is only a provider token
+  on the element, such as an abstract base a control provides itself as.
 - **`focus` is the control's own.** Angular calls it on the directive the
   template matched, even when the model is exposed from beneath, and never
   on a host directive: a method cannot be exposed the way an input can.
@@ -182,6 +183,10 @@ the first has rendered, for the rest of the run. Definitions are read after
 Angular has resolved them, so this answers with what Angular binds at that
 moment: a control leaning on such an exposure passes after the other
 component has rendered in the same run and fails without it.
+
+A `touch` with no `emit()`, such as `outputFromObservable()`, is one only
+the control can fire. The check moves focus into the control and out again
+instead, and the field has to come out touched.
 
 ## What it does not check, and why
 
