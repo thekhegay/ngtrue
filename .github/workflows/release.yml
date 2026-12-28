@@ -12,22 +12,20 @@ permissions: {}
 
 jobs:
   release:
-    name: Tag, release and publish
+    name: Check and stage on npm
     runs-on: ubuntu-latest
     if: "${{ startsWith(github.event.head_commit.message, 'chore(release): v') }}"
     timeout-minutes: 15
 
     permissions:
-      contents: write
+      contents: read
       id-token: write
-      # The release body names the pull request behind each entry.
-      pull-requests: read
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] the job pushes the tag with git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       # No dependency cache: this job holds the npm OIDC token, and a poisoned
       # cache would hand it to whatever the cache restores.
@@ -60,8 +58,7 @@ jobs:
             exit 1
           fi
 
-      - name: Read the version being released
-        id: bump
+      - name: Check the commit and the version agree
         run: |
           version=$(node -p 'require("./package.json").version')
           subject=$(git log -1 --pretty=%s)
@@ -73,8 +70,6 @@ jobs:
             echo "::error::Tag v$version already exists on origin."
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
       # A feat or fix merged after the release pull request was cut would ship
       # with no line in CHANGELOG.md. The cure is Release PR again, same bump.
@@ -83,31 +78,10 @@ jobs:
 
       - run: npm run build
 
-      - name: Write the release body
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: npm run release:body -- "--output=$RUNNER_TEMP/release-body.md"
-
       # Staged, not direct: the trusted publisher deliberately does not allow
       # `npm publish`, so a compromised run cannot put a version in front of
       # users. The release is live once a maintainer approves it with 2FA,
-      # either on npmjs.com or with `npm stage approve`.
+      # either on npmjs.com or with `npm stage approve`. release-finish.yml then
+      # tags it and creates the GitHub release.
       - name: Stage the release on npm
         run: npm stage publish --access public --provenance
-
-      # Tagged after the publish: a tag naming a version npm rejected is worse
-      # than no tag, because the next attempt would refuse to reuse it.
-      - name: Tag the release
-        env:
-          TAG: ${{ steps.bump.outputs.tag }}
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git tag -a "$TAG" -m "$TAG"
-          git push origin "$TAG"
-
-      - name: Create the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.bump.outputs.tag }}
-        run: gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/release-body.md" --latest

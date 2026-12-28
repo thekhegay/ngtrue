@@ -7,8 +7,8 @@
  *   node scripts/release.mjs check
  *
  * `prepare` runs in release-pr.yml and `body` runs twice: there for the pull
- * request, and in release.yml for the GitHub release, so the two always say
- * what CHANGELOG.md says.
+ * request, and in release-finish.yml for the GitHub release, so the two always
+ * say what CHANGELOG.md says.
  *
  * conventional-changelog writes the section rather than a `git log` here: it
  * groups by type, links every commit, lifts `BREAKING CHANGE:` notes into their
