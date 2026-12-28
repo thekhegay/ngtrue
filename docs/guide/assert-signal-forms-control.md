@@ -290,6 +290,9 @@ What counts:
   element directly, so a relay in between does not re-expose.
 - A host directive's unexposed model is invisible to Angular, so it does not
   break `single-model`.
+- A class that is only a provider token on the element, as in
+  `providers: [{ provide: BaseControl, useExisting: forwardRef(() => MyRating) }]`,
+  is no directive on it and no second model.
 - `focus()` stays on the control. Angular calls it on the directive the template
   matched, even when the model comes from beneath, and never on a host
   directive: an input or an output can be exposed, a method cannot. That is why

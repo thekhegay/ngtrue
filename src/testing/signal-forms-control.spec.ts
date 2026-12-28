@@ -34,6 +34,7 @@ import {
   NoModel,
   NoReadonly,
   NormalisesNull,
+  ProvidesItsBase,
   RelayedState,
   ScoreState,
   ShadowedModel,
@@ -393,6 +394,14 @@ describe('assertSignalFormsControl', () => {
       // on the element and fail a control Angular writes both inputs to.
       await expect(
         assertSignalFormsControl(create(AliasedExposure, '<aliased-exposure [formField]="form.field" />')),
+      ).resolves.toBeUndefined();
+    });
+
+    it('passes a control that provides itself as its abstract base', async () => {
+      // `BaseControl` is a directive with a model and sits on the node only as a
+      // provider token, which is not a second directive.
+      await expect(
+        assertSignalFormsControl(create(ProvidesItsBase, '<provides-its-base [formField]="form.field" />')),
       ).resolves.toBeUndefined();
     });
 
