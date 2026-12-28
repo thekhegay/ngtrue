@@ -33,6 +33,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
 import type { FormCheckboxControl, FormValueControl } from '@angular/forms/signals';
 
@@ -756,5 +757,40 @@ export class ProvidesItsBase extends BaseControl {
 
   focus(options?: FocusOptions): void {
     this.field().nativeElement.focus(options);
+  }
+}
+
+/** A date field as libraries write them: the pipe refuses anything that is no date. */
+@Component({
+  selector: 'formats-date',
+  imports: [DatePipe],
+  template: '<button #el type="button">{{ value() | date: "yyyy-MM-dd" }}</button>',
+})
+export class FormatsDate implements FormValueControl<Date | null> {
+  readonly value = model<Date | null>(null);
+  readonly disabled = input(false);
+  readonly readonly = input(false);
+  readonly touch = output<void>();
+  private readonly field = viewChild.required<ElementRef<HTMLButtonElement>>('el');
+
+  focus(options?: FocusOptions): void {
+    this.field().nativeElement.focus(options);
+  }
+}
+
+/** A multi select: `@for` refuses a value that cannot be iterated. */
+@Component({
+  selector: 'lists-values',
+  template: '<div #list tabindex="0">@for (item of value(); track item) {<span>{{ item }}</span>}</div>',
+})
+export class ListsValues implements FormValueControl<string[]> {
+  readonly value = model<string[]>([]);
+  readonly disabled = input(false);
+  readonly readonly = input(false);
+  readonly touch = output<void>();
+  private readonly list = viewChild.required<ElementRef<HTMLDivElement>>('list');
+
+  focus(options?: FocusOptions): void {
+    this.list().nativeElement.focus(options);
   }
 }

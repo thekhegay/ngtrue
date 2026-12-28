@@ -24,6 +24,8 @@ import {
   FocusForwarder,
   FocusFromHost,
   FocusThrows,
+  FormatsDate,
+  ListsValues,
   HalfExposedModel,
   HiddenState,
   HiddenTouch,
@@ -743,6 +745,42 @@ describe('assertSignalFormsControl', () => {
       const error = await errorFrom(assertSignalFormsControl(fixture));
       expect(error.rule).toBe('write-keeps-pristine');
       expect(error.message).toContain('a test that wrote to the field before handing the fixture over');
+    });
+  });
+
+  describe('a control that throws on the default probe', () => {
+    it.each([
+      ['a date pipe', FormatsDate, 'formats-date', null, 'NG02100'],
+      ['`@for`', ListsValues, 'lists-values', [], 'NG0957'],
+    ])('says to pass `values` when %s refuses it, and keeps the error', async (_, control, tag, initial, code) => {
+      const error = await errorFrom(
+        assertSignalFormsControl(create(control, `<${tag} [formField]="form.field" />`, initial)),
+      );
+
+      expect(error.rule).toBe('write-keeps-pristine');
+      expect(error.message).toContain('default probe');
+      expect(error.message).toContain('Pass `values`');
+      expect(error.message).toContain(code);
+      expect((error.cause as Error).message).toContain(code);
+    });
+
+    it('passes the same controls on `values` they are built for', async () => {
+      await assertSignalFormsControl(create(FormatsDate, '<formats-date [formField]="form.field" />', null), {
+        values: [new Date(0), new Date(1)],
+      });
+      await assertSignalFormsControl(create(ListsValues, '<lists-values [formField]="form.field" />', []), {
+        values: [['a'], ['b']],
+      });
+    });
+
+    it("lets an error under the caller's own `values` through as it is", async () => {
+      const thrown = await assertSignalFormsControl(
+        create(ListsValues, '<lists-values [formField]="form.field" />', []),
+        { values: [{}, ['b']] },
+      ).catch((error: unknown) => error);
+
+      expect(thrown).not.toBeInstanceOf(SignalFormsControlError);
+      expect((thrown as Error).message).toContain('NG0957');
     });
   });
 
