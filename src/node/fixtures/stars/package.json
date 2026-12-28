@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     "./widgets/*": "./fesm2022/*/*.mjs",
-    "./dead/*": "./dead/*/*.mjs"
+    "./dead/*": "./dead/*/*.mjs",
+    "./digits/*": "./digits/*/*0.mjs"
   },
   "peerDependencies": {
     "@angular/core": "^21.0.0"

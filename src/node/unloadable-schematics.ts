@@ -231,7 +231,7 @@ interface Collection {
   readonly description: {
     readonly path: string;
     readonly encapsulation?: unknown;
-    readonly schematics: Readonly<Record<string, { readonly factory?: unknown }>>;
+    readonly schematics: Readonly<Record<string, { readonly factory?: unknown; readonly extends?: unknown }>>;
   };
 }
 
@@ -403,8 +403,9 @@ function loadCollection(engine: Engine, collectionName: string, field: string, n
         .factoryFn;
     } catch (error) {
       // The devkit's sentence for this one names the schematic and not what it
-      // looked for, which is written only in the collection file.
-      const ref = schematics[entry]?.factory;
+      // looked for, which is written only in the collection file. An entry with
+      // `extends` runs the factory of another one, so its own is not named.
+      const ref = schematics[entry]?.extends === undefined ? schematics[entry]?.factory : undefined;
       const unresolved = (error as Error | null)?.constructor?.name === 'FactoryCannotBeResolvedException';
       const looked = unresolved && typeof ref === 'string' ? ` Its factory is "${ref}".` : '';
       problems.push(`${label} does not load — ${messageOf(error)}${looked}`);

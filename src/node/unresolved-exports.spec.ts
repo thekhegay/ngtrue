@@ -10,6 +10,7 @@ describe('unresolvedExports', () => {
 
   it('fills every star of a target with the same text', () => {
     // `./widgets/*` matches `card/card.mjs`; `./dead/*` has only `a/b.mjs`.
+    // `./digits/*` has a digit right after its second star, and matches `x/x0.mjs`.
     expect(unresolvedExports({ packageDir: FIXTURES.stars })).toEqual([
       'exports["./dead/*"] matches no file under ' + FIXTURES.stars + '.',
     ]);

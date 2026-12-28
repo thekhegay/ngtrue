@@ -232,6 +232,25 @@ describe('peerDependencyMismatches', () => {
       expect(peerDependencyMismatches({ packageDir: FIXTURES.secondary })).toEqual([inFlat, inKeyed, inTesting]);
     });
 
+    it('are not looked for in an excluded folder, nor read from outside the package', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'ngtrue-'));
+      try {
+        const write = (file: string, content: string): void => {
+          mkdirSync(dirname(join(dir, file)), { recursive: true });
+          writeFileSync(join(dir, file), content);
+        };
+        write('package/package.json', '{ "name": "consumer" }');
+        write('package/src/index.ts', 'export const one = 1;');
+        write('package/fixtures/broken/ng-package.json', '{ "lib": ');
+        write('package/other/ng-package.json', '{ "lib": { "entryFile": "../../neighbour/index.ts" } }');
+        write('neighbour/index.ts', "import 'undeclared-neighbour';");
+
+        expect(peerDependencyMismatches({ packageDir: join(dir, 'package') })).toEqual([]);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it('are left alone when `sourceDir` says what to read', () => {
       expect(peerDependencyMismatches({ packageDir: FIXTURES.secondary, sourceDir: 'src' })).toEqual([
         'only-testing is declared as a peer dependency and no shipped source imports it.',

@@ -517,22 +517,28 @@ function read(
         return element !== undefined && from(statement.moduleSpecifier, (element.propertyName ?? element.name).text);
       });
 
-    return file.statements.some(statement => {
+    const stars: TS.Expression[] = [];
+    for (const statement of file.statements) {
       if (ts.isExportAssignment(statement)) {
-        return wanted === 'default' && ts.isIdentifier(statement.expression) && imported(statement.expression.text);
+        if (wanted !== 'default') continue;
+        return ts.isIdentifier(statement.expression) && imported(statement.expression.text);
       }
-      if (!ts.isExportDeclaration(statement)) return false;
+      if (!ts.isExportDeclaration(statement)) continue;
       const { exportClause, moduleSpecifier } = statement;
-      // `export * from`, which may hold the name or may not.
-      if (exportClause === undefined) return moduleSpecifier !== undefined && from(moduleSpecifier, wanted);
-      if (ts.isNamespaceExport(exportClause)) {
-        return exportClause.name.text === wanted && moduleSpecifier !== undefined && from(moduleSpecifier, '*');
+      if (exportClause === undefined) {
+        if (moduleSpecifier !== undefined) stars.push(moduleSpecifier);
+      } else if (ts.isNamespaceExport(exportClause)) {
+        if (exportClause.name.text === wanted) return moduleSpecifier !== undefined && from(moduleSpecifier, '*');
+      } else {
+        const element = exportClause.elements.find(candidate => candidate.name.text === wanted);
+        if (element === undefined) continue;
+        const local = (element.propertyName ?? element.name).text;
+        return moduleSpecifier === undefined ? imported(local) : from(moduleSpecifier, local);
       }
-      const element = exportClause.elements.find(candidate => candidate.name.text === wanted);
-      if (element === undefined) return false;
-      const local = (element.propertyName ?? element.name).text;
-      return moduleSpecifier === undefined ? imported(local) : from(moduleSpecifier, local);
-    });
+    }
+    // An `export * from` may hold the name or may not. It never holds a default,
+    // nor a name the file exports by itself.
+    return wanted !== 'default' && stars.some(specifier => from(specifier, wanted));
   };
 
   /** A name the package's own specifier brought in, and nothing answered to. */

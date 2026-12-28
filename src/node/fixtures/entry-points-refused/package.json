@@ -8,6 +8,7 @@
     "./hash": "./hash.js",
     "./spaced": "./spaced.js",
     "./gone": "./gone.js",
+    "./empty": "./empty.js",
     "./deep": "./deep.js",
     "./dependency": "./dependency.js"
   },
