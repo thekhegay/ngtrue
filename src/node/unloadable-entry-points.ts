@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { exportTargets, PACKAGE_NAME, readManifest, type ExportTarget } from './manifest.js';
@@ -143,17 +143,27 @@ export interface UnloadableEntryPointsOptions {
  * never settles is a finding too: Node gives up on it, and a consumer's import
  * waits forever.
  *
+ * So is an import of the package's OWN that Node's loader refuses: a relative
+ * path without an extension or to a folder, or a `#` specifier that `imports`
+ * does not define, written in a file of the package. A bundler fills in the
+ * extension or the index, or reads a tsconfig `paths`, so the build passes,
+ * and `ng test` of every consumer fails, because Angular's test builder leaves
+ * packages to Node
+ * ([gridatek/semantic-components#1605](https://github.com/gridatek/semantic-components/issues/1605)).
+ *
  * ## What is reported as not probed
  *
  * Reported, so an empty array still means everything was imported, and
  * `ignore` can acknowledge each:
  *
- * - **What Node's loader refuses before any of the code runs** — a package that
- *   does not resolve (declared or not), a file extension or a directory import
- *   Node does not accept, JSON imported without `with { type: 'json' }`, a named
- *   import a CommonJS module does not expose to Node. A bundler resolves and
- *   links by rules of its own, and a server build bundles its dependencies, so
- *   Node's refusal alone does not say a consumer's import fails.
+ * - **What Node's loader refuses before any of the code runs**, other than the
+ *   package's own imports above - another package that does not resolve
+ *   (declared or not) or a path inside one, an extension Node does not know,
+ *   JSON imported without `with { type: 'json' }`, a named import a CommonJS
+ *   module does not expose to Node, and whatever a dependency imports. A
+ *   bundler resolves and links by rules of its own, and a server build bundles
+ *   its dependencies, so Node's refusal alone does not say a consumer's import
+ *   fails.
  * - **An import that had not finished when `timeout` ran out.**
  * - **A pattern subpath**, which stands for files that cannot be imported by
  *   its literal name. List them literally, or acknowledge the pattern.
@@ -337,6 +347,8 @@ interface Thrown {
   readonly name: string | null;
   readonly message: string;
   readonly code: string | null;
+  /** What Node could not resolve, on the loader errors that say. */
+  readonly url: string | null;
   readonly stack: string | null;
 }
 
@@ -375,12 +387,13 @@ const described = thrown => {
         name: String(thrown.name),
         message: String(thrown.message),
         code: typeof thrown.code === 'string' ? thrown.code : null,
+        url: typeof thrown.url === 'string' ? thrown.url : null,
         stack: thrown.stack,
       };
     }
-    return { name: null, message: String(thrown), code: null, stack: null };
+    return { name: null, message: String(thrown), code: null, url: null, stack: null };
   } catch {
-    return { name: null, message: typeof thrown, code: null, stack: null };
+    return { name: null, message: typeof thrown, code: null, url: null, stack: null };
   }
 };
 for (const specifier of preload) {
@@ -562,6 +575,8 @@ function verdictOf(specifier: string, result: Probed, root: string, timeout: num
 function thrownVerdict(specifier: string, error: Thrown, root: string): Verdict {
   const frames = framesOf(error.stack);
   if (frames[0]?.startsWith('node:internal/modules/')) {
+    const own = ownImportRefused(specifier, error, root);
+    if (own !== null) return { kind: 'finding', text: own };
     return {
       kind: 'unprobed',
       text:
@@ -612,6 +627,52 @@ function thrownVerdict(specifier: string, error: Thrown, root: string): Verdict 
   }
 
   return { kind: 'finding', text: `${thrown}, so a consumer's import fails before any of their code runs.` };
+}
+
+/**
+ * The finding for an import the package's own file makes and Node's loader
+ * refuses, or `null` when the refusal is about somebody else's code.
+ *
+ * Judged by the code, by the `url` Node could not resolve, and by the file that
+ * asked. Node carries that file in the message and in no field, at the end of
+ * the first line.
+ */
+function ownImportRefused(specifier: string, error: Thrown, root: string): string | null {
+  const importer = / imported from (.+)$/.exec(error.message.split('\n')[0] ?? '')?.[1];
+  // Not the probe's own script, which Node names like a file in `packageDir`
+  // when it is the subpath itself that leads nowhere.
+  if (importer === undefined || !existsSync(importer) || !ownFile(importer, root)) return null;
+  const from = displayed(importer, root);
+  const fails = "`ng test` of every consumer fails, because Angular's test builder leaves packages to Node.";
+
+  if (error.code === 'ERR_PACKAGE_IMPORT_NOT_DEFINED') {
+    return (
+      `${specifier}: Node refuses an import in ${from} - ${headline(error)}. \`imports\` in package.json does not ` +
+      `define it. A build that reads it from a tsconfig \`paths\` passes, and ${fails}`
+    );
+  }
+  if ((error.code !== 'ERR_MODULE_NOT_FOUND' && error.code !== 'ERR_UNSUPPORTED_DIR_IMPORT') || error.url === null) {
+    return null;
+  }
+  // A bare specifier of another package carries no `url`, or one that leads
+  // into `node_modules`: what is left is the package's own path.
+  const target = fileURLToPath(error.url);
+  if (!ownFile(target, root)) return null;
+  const bundled = [target, `${target}.js`, `${target}.mjs`, `${target}.cjs`, join(target, 'index.js')].some(path =>
+    existsSync(path),
+  );
+  return (
+    `${specifier}: Node refuses an import in ${from} - ${headline(error)}. ` +
+    (bundled
+      ? `A bundler build passes, since a bundler fills in the extension or the index, and ${fails}`
+      : "No file is there, so a consumer's import fails.")
+  );
+}
+
+/** Whether a path is a file or folder of the package itself, rather than of something installed. */
+function ownFile(path: string, root: string): boolean {
+  const inside = relative(root, path);
+  return !inside.startsWith('..') && !isAbsolute(inside) && !inside.split(sep).includes('node_modules');
 }
 
 /**

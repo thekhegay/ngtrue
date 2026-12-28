@@ -1,0 +1,17 @@
+{
+  "name": "fixture-entry-points-refused",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./extensionless": "./extensionless.js",
+    "./folder": "./folder.js",
+    "./hash": "./hash.js",
+    "./spaced": "./spaced.js",
+    "./gone": "./gone.js",
+    "./deep": "./deep.js",
+    "./dependency": "./dependency.js"
+  },
+  "dependencies": {
+    "fixture-dependency": "^1.0.0"
+  }
+}
