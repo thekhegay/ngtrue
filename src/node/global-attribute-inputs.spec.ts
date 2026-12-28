@@ -10,6 +10,14 @@ import { PartialDeclarationReader } from './partial-declarations.js';
 const subjects = (problems: readonly string[]): string[] => problems.map(problem => problem.split(' ')[0] as string);
 
 describe('globalAttributeInputs', () => {
+  it('follows a base behind a pattern with two stars', async () => {
+    expect(await globalAttributeInputs({ packageDir: FIXTURES.stars })).toEqual([
+      'Card (selector "x-card", fesm2022/card/card.mjs) has an input "title" inherited from TitledBase, and ' +
+        'nothing binds [attr.title] on its host: a static title="…" sets the input and stays on the host element, ' +
+        "where it draws the browser's native tooltip over the whole host.",
+    ]);
+  });
+
   it('reads every declaration in the sound package, so its empty result is about something', () => {
     // An empty array from a reader that missed half the package would pass the
     // next test for the wrong reason. The sound package spreads its classes over

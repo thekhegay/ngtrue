@@ -8,6 +8,13 @@ describe('unresolvedExports', () => {
     expect(unresolvedExports({ packageDir: FIXTURES.sound })).toEqual([]);
   });
 
+  it('fills every star of a target with the same text', () => {
+    // `./widgets/*` matches `card/card.mjs`; `./dead/*` has only `a/b.mjs`.
+    expect(unresolvedExports({ packageDir: FIXTURES.stars })).toEqual([
+      'exports["./dead/*"] matches no file under ' + FIXTURES.stars + '.',
+    ]);
+  });
+
   describe('on a package whose manifest has drifted from its build', () => {
     const problems = unresolvedExports({ packageDir: FIXTURES.broken });
 

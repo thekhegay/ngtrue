@@ -16,6 +16,7 @@ export const FIXTURES = {
   noExports: `${here}/no-exports`,
   nameless: `${here}/nameless`,
   stylesheets: `${here}/stylesheets`,
+  stars: `${here}/stars`,
   stylesheetsSound: `${here}/stylesheets-sound`,
   stylesheetsBare: `${here}/stylesheets-bare`,
   stylesheetsBroken: `${here}/stylesheets-broken`,

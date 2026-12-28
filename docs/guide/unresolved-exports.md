@@ -51,8 +51,8 @@ A target of `null` is skipped: that is how a subpath is blocked on purpose.
 - a target that is a directory, which Node will not resolve
 - a target that does not start with `./`, which Node rejects outright
 - a `*` in a target whose subpath has none, so it can never expand
-- more than one `*` in a target, where Node expands only the first
-- a wildcard subpath that matches no file at all
+- a wildcard subpath that matches no file at all; several `*` in a target all
+  stand for the same text, as Node fills them
 - no `exports` map at all — see below
 
 ## What it does not check

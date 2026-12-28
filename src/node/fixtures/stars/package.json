@@ -1,0 +1,12 @@
+{
+  "name": "@fixture/stars",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./widgets/*": "./fesm2022/*/*.mjs",
+    "./dead/*": "./dead/*/*.mjs"
+  },
+  "peerDependencies": {
+    "@angular/core": "^21.0.0"
+  }
+}

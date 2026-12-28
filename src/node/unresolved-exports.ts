@@ -40,11 +40,13 @@ export interface UnresolvedExportsOptions {
  * the team who only ever imports.
  *
  * A subpath containing `*` is checked by expansion: the pattern must match at
- * least one real file. That is weaker than the literal case on purpose — a
- * pattern stands for an open set, and the only thing that can be said about it
- * from the filesystem is whether the set is empty. An empty one is a dead
- * subpath and is reported; a pattern that matches a hundred files and misses
- * the one a consumer wants cannot be seen from here.
+ * least one real file, and where the target has several stars, one in which
+ * they all stand for the same text, which is how Node fills them. That is
+ * weaker than the literal case on purpose — a pattern stands for an open set,
+ * and the only thing that can be said about it from the filesystem is whether
+ * the set is empty. An empty one is a dead subpath and is reported; a pattern
+ * that matches a hundred files and misses the one a consumer wants cannot be
+ * seen from here.
  *
  * What it does not check: that a resolved file is loadable. A `.js` that
  * imports a missing sibling resolves perfectly and still throws on import.
@@ -75,16 +77,11 @@ export function unresolvedExports(options: UnresolvedExportsOptions): readonly s
       continue;
     }
 
-    const stars = (target.target.match(/\*/g) ?? []).length;
-    if (stars > 0) {
+    if (target.target.includes('*')) {
       if (!target.subpath.includes('*')) {
         problems.push(
           `${where(target)} contains "*" but the subpath "${target.subpath}" does not, so it can never expand.`,
         );
-        continue;
-      }
-      if (stars > 1) {
-        problems.push(`${where(target)} contains ${String(stars)} "*"; Node expands only the first.`);
         continue;
       }
       if (filesMatching(packageDir, target.target).length === 0) {
