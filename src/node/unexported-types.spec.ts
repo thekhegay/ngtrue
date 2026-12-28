@@ -9,8 +9,9 @@ import { unexportedTypes } from './unexported-types.js';
  * The broken package's findings, in the order the check reports them — one
  * per KIND of reference it reads (a function parameter, an `import('…')` type,
  * an `extends` clause, a property, a method parameter, an `@internal` type, a
- * `typeof` query, a `typeof` of a property), so a walk that stopped reading any
- * one of them loses a line here instead of passing.
+ * `typeof` of a property), so a walk that stopped reading any one of them loses
+ * a line here instead of passing. `BtnPreset` is not among them: it indexes a
+ * tuple of literals, which is no finding.
  */
 const BROKEN = [
   'fixture-unexported-broken: createBtn names BtnOptions, which no subpath exports.',
@@ -20,7 +21,6 @@ const BROKEN = [
   'fixture-unexported-broken: Btn.press names PressEvent, which no subpath exports.',
   'fixture-unexported-broken: Btn.register names Registration, which no subpath exports — ' +
     'Registration is tagged @internal and Btn.register is not.',
-  'fixture-unexported-broken: BtnPreset names PRESETS, which no subpath exports.',
   'fixture-unexported-broken: DEFAULT_SHAPE names DEFAULTS, which no subpath exports.',
 ];
 
@@ -85,6 +85,19 @@ describe('unexportedTypes', () => {
     // absence of every other line is a skip and not a miss.
     expect(await unexportedTypes({ packageDir: FIXTURES.unexportedPrivate })).toEqual([
       'fixture-unexported-private: Panel.label names Label, which no subpath exports.',
+    ]);
+  });
+
+  it('reads an indexed `typeof` only when something other than literals comes out of it', async () => {
+    // `Size` and `Value` are unions of literals over constants no subpath
+    // exports, and are the two lines missing here.
+    const names = (owner: string, name: string) =>
+      `fixture-unexported-literals: ${owner} names ${name}, which no subpath exports.`;
+    expect(await unexportedTypes({ packageDir: FIXTURES.unexportedLiterals })).toEqual([
+      names('Shape', 'SHAPES'),
+      names('Toned', 'TONES'),
+      names('Tint', 'COLORS'),
+      names('Keyed', 'Key'),
     ]);
   });
 

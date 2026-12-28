@@ -90,6 +90,8 @@ Skipped, because a consumer is not promised them or never meets them:
 - names starting with `ɵ`, which covers every `ɵcmp` and `ɵfac` Angular emits
 - `implements` clauses
 - the operand of `keyof`, whose result is a union of keys
+- the object of `(typeof SIZES)[number]` or `(typeof MAP)[keyof typeof MAP]`,
+  when the result is a union of literals
 - names that resolve into `node_modules`, or that are declared globally
 
 When the unexported type is tagged `@internal`, the finding says so. The usual
