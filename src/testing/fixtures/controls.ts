@@ -34,8 +34,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { outputFromObservable } from '@angular/core/rxjs-interop';
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
 import type { FormCheckboxControl, FormValueControl } from '@angular/forms/signals';
+import { Subject } from 'rxjs';
 
 /**
  * A control that satisfies every rule. Its host is a custom element, which
@@ -792,5 +794,34 @@ export class ListsValues implements FormValueControl<string[]> {
 
   focus(options?: FocusOptions): void {
     this.list().nativeElement.focus(options);
+  }
+}
+
+/** `touch` from an observable: an output Angular subscribes to and nobody can call. */
+@Component({ selector: 'touch-from-observable', template: '<input #el (blur)="blurred.next()" />' })
+export class TouchFromObservable implements Omit<FormValueControl<unknown>, 'touch'> {
+  readonly value = model<unknown>('');
+  readonly disabled = input(false);
+  readonly readonly = input(false);
+  protected readonly blurred = new Subject<void>();
+  readonly touch = outputFromObservable(this.blurred);
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('el');
+
+  focus(options?: FocusOptions): void {
+    this.field().nativeElement.focus(options);
+  }
+}
+
+/** The same shape over an observable that blur never reaches. */
+@Component({ selector: 'silent-observable', template: '<input #el />' })
+export class SilentObservable implements Omit<FormValueControl<unknown>, 'touch'> {
+  readonly value = model<unknown>('');
+  readonly disabled = input(false);
+  readonly readonly = input(false);
+  readonly touch = outputFromObservable(new Subject<void>());
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('el');
+
+  focus(options?: FocusOptions): void {
+    this.field().nativeElement.focus(options);
   }
 }

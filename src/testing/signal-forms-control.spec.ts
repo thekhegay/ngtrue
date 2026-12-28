@@ -40,7 +40,9 @@ import {
   RelayedState,
   ScoreState,
   ShadowedModel,
+  SilentObservable,
   TouchFromHost,
+  TouchFromObservable,
   TouchSource,
   UnwritableModel,
   UsesShared,
@@ -745,6 +747,21 @@ describe('assertSignalFormsControl', () => {
       const error = await errorFrom(assertSignalFormsControl(fixture));
       expect(error.rule).toBe('write-keeps-pristine');
       expect(error.message).toContain('a test that wrote to the field before handing the fixture over');
+    });
+  });
+
+  describe('a `touch` that has no `emit()`', () => {
+    it('passes when focus in and out of the control marks the field touched', async () => {
+      await assertSignalFormsControl(create(TouchFromObservable, '<touch-from-observable [formField]="form.field" />'));
+    });
+
+    it('fails by name when that leaves the field untouched', async () => {
+      const error = await errorFrom(
+        assertSignalFormsControl(create(SilentObservable, '<silent-observable [formField]="form.field" />')),
+      );
+
+      expect(error.rule).toBe('touch-marks-touched');
+      expect(error.message).toContain('outputFromObservable()');
     });
   });
 
