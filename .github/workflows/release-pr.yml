@@ -42,6 +42,14 @@ jobs:
           node-version: 26
           package-manager-cache: false
 
+      - name: Refuse while the previous release waits for npm
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if ! git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "::error::v$version has no tag yet, so its changes would be listed again. Approve it on npm and run Finish release, or revert its release commit if it was rejected."
+            exit 1
+          fi
+
       - run: npm ci --ignore-scripts
 
       - name: Bump the version and write the changelog

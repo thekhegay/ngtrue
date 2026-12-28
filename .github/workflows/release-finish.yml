@@ -1,0 +1,115 @@
+name: Finish release
+
+# A staged version goes live when the maintainer approves it on npm, and npm
+# does not tell GitHub. This asks npm on a schedule: once the version is there,
+# it tags the commit npm published and creates the GitHub release. Run it by
+# hand to skip the wait.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: release-finish
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  find:
+    name: Look for an approved version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+      sha: ${{ steps.find.outputs.sha }}
+    steps:
+      - id: find
+        name: Compare main, the GitHub release and npm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/package.json?ref=main" --jq .version)
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is released."
+            exit 0
+          fi
+
+          code=$(curl -sS --retry 3 -o version.json -w '%{http_code}' "https://registry.npmjs.org/ngtrue/$version" || true)
+          if [[ "$code" == 404 ]]; then
+            echo "$tag waits for approval on npm."
+            exit 0
+          fi
+          if [[ "$code" != 200 ]]; then
+            echo "::warning::npm answered '$code' for $version. The next run asks again."
+            exit 0
+          fi
+
+          # The commit npm published, so the tag never names another one.
+          sha=$(jq -er .gitHead version.json)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  finish:
+    name: Tag and release
+    needs: find
+    if: needs.find.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      # The release body names the pull request behind each entry.
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] the job pushes the tag with git
+        with:
+          ref: ${{ needs.find.outputs.sha }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check it is the release commit of main
+        env:
+          TAG: ${{ needs.find.outputs.tag }}
+        run: |
+          subject=$(git log -1 --pretty=%s)
+          if [[ "$subject" != "chore(release): $TAG"* ]] || ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::npm says $TAG was published from $(git rev-parse HEAD), '$subject', which is not its release commit on main."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - run: npm ci --ignore-scripts
+
+      # Before the body: GitHub compares the tag with the previous one.
+      - name: Tag the release
+        env:
+          TAG: ${{ needs.find.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG is already there."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$TAG" -m "$TAG"
+          git push origin "$TAG"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.find.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG is already released."
+            exit 0
+          fi
+          npm run release:body -- "--output=$RUNNER_TEMP/release-body.md"
+          gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/release-body.md" --latest
