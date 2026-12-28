@@ -1,6 +1,7 @@
 import {
   isWritableSignal,
   resolveForwardRef,
+  ɵgetDirectives as getDirectives,
   type DebugElement,
   type OutputEmitterRef,
   type Type,
@@ -211,7 +212,8 @@ export interface SignalFormsControlOptions {
  *   directive that holds it.
  * - **`single-model` counts the template's directives, not host directives.** A
  *   host directive's unexposed model is invisible to Angular, so it is not a
- *   rival to the component's.
+ *   rival to the component's. Neither is a class that is only a provider token
+ *   on the element, such as an abstract base a control provides itself as.
  * - **`focus` is the control's own.** Angular calls it on the directive the
  *   template matched, even when the model is exposed from beneath, and never
  *   on a host directive: a method cannot be exposed the way an input can.
@@ -999,7 +1001,15 @@ function describeControl(node: DebugElement): LocatedControl {
   const formField = node.injector.get(FormField, null, { self: true, optional: true }) as FormField<unknown>;
 
   // Every directive on the node, in node order: `providerTokens` walks the
-  // node's slice of the view, host directives included.
+  // node's slice of the view, host directives included. It lists what
+  // `providers` names too, and a control that provides itself as its abstract
+  // base (`useExisting`) would read as a second directive there. The instances
+  // Angular has already built tell the two apart. Asking the injector for each
+  // token would as well, but it creates providers nobody has asked for yet, in
+  // the control under test. The component is not among those instances, and is
+  // taken from the node.
+  const instances = getDirectives(node.nativeElement as Element) as object[];
+  const directives = new Set<unknown>(instances.map(instance => instance.constructor));
   const seen = new Set<Type<unknown>>();
   const onNode: Type<unknown>[] = [];
   const component = node.componentInstance as object | null;
@@ -1007,6 +1017,7 @@ function describeControl(node: DebugElement): LocatedControl {
     if (typeof token !== 'function') continue;
     const type = token as Type<unknown>;
     if (seen.has(type) || type === FormField) continue;
+    if (!directives.has(type) && type !== component?.constructor) continue;
     seen.add(type);
     if (definitionOf(type) !== null) onNode.push(type);
   }

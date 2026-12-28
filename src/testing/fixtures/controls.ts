@@ -735,3 +735,26 @@ export class NormalisesNull implements FormValueControl<string | null> {
     this.field().nativeElement.focus(options);
   }
 }
+
+/** What a library's controls extend, so that a parent can query for any of them. */
+@Directive()
+export abstract class BaseControl {
+  readonly value = model<unknown>('');
+  readonly disabled = input(false);
+  readonly readonly = input(false);
+  readonly touch = output<void>();
+}
+
+/** A sound control that puts itself on the element under its base class. */
+@Component({
+  selector: 'provides-its-base',
+  template: '<input #el />',
+  providers: [{ provide: BaseControl, useExisting: forwardRef(() => ProvidesItsBase) }],
+})
+export class ProvidesItsBase extends BaseControl {
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('el');
+
+  focus(options?: FocusOptions): void {
+    this.field().nativeElement.focus(options);
+  }
+}
