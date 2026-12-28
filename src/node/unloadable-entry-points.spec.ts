@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -181,6 +181,49 @@ describe('unloadableEntryPoints', { timeout: 30_000 }, () => {
         "no entry point was imported — each one is a pattern, was refused by Node's loader or ran out of time — " +
           'so nothing was evaluated.',
       ]);
+    });
+  });
+
+  describe("on a package whose own imports Node's loader refuses", () => {
+    const passes =
+      'A bundler build passes, since a bundler fills in the extension or the index, and `ng test` of every ' +
+      "consumer fails, because Angular's test builder leaves packages to Node.";
+    const refused = (subpath: string, file: string): string =>
+      `fixture-entry-points-refused/${subpath}: Node refuses an import in ${file} - `;
+
+    it('reports them as findings, and leaves what another package wrote as not probed', async () => {
+      // `a b/inner.js` sits in a folder with a space, which a `url` encodes.
+      // `deep` asks a dependency for a path it has not got, and `dependency`
+      // loads one whose own import is at fault.
+      const problems = await unloadableEntryPoints({ packageDir: FIXTURES.entryPointsRefused });
+
+      expect(problems).toEqual([
+        expect.stringContaining(`${refused('extensionless', 'extensionless.js')}\`Error [ERR_MODULE_NOT_FOUND]`),
+        expect.stringContaining(`${refused('folder', 'folder.js')}\`Error [ERR_UNSUPPORTED_DIR_IMPORT]`),
+        expect.stringContaining(`${refused('hash', 'hash.js')}\`TypeError [ERR_PACKAGE_IMPORT_NOT_DEFINED]`),
+        expect.stringContaining(`${refused('spaced', 'a b/inner.js')}\`Error [ERR_MODULE_NOT_FOUND]`),
+        expect.stringContaining(`${refused('gone', 'gone.js')}\`Error [ERR_MODULE_NOT_FOUND]`),
+        expect.stringMatching(/^fixture-entry-points-refused\/deep was not probed: /),
+        expect.stringMatching(/^fixture-entry-points-refused\/dependency was not probed: /),
+      ]);
+      expect(problems[0]).toContain(passes);
+      expect(problems[1]).toContain(passes);
+      expect(problems[2]).toContain('A build that reads it from a tsconfig `paths` passes');
+      expect(problems[4]).toContain("No file is there, so a consumer's import fails.");
+    });
+
+    it('reads them the same through a linked package in a folder with a space', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'ngtrue a b '));
+      try {
+        const linked = join(dir, 'linked package');
+        symlinkSync(FIXTURES.entryPointsRefused, linked, 'junction');
+
+        expect(await unloadableEntryPoints({ packageDir: linked })).toEqual(
+          await unloadableEntryPoints({ packageDir: FIXTURES.entryPointsRefused }),
+        );
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
   });
 

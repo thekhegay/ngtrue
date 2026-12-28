@@ -130,6 +130,8 @@ attribute, both of which a bundler loads, and a package that is not installed,
 which a consumer of that entry point would have — next to a pattern and a
 stylesheet-only subpath. Nothing in it loads under Node, so acknowledging every
 line still leaves a run that imported nothing, which is reported.
+`entry-points-refused/` has imports of its own that Node's loader refuses,
+beside two refusals that are a dependency's business.
 `entry-points-localized/` needs a preload, and `entry-points-unsettled/` never
 finishes importing in the three ways a process can: Node gives up, the timeout
 does, or the module exits.

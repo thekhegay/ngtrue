@@ -60,6 +60,7 @@ export const FIXTURES = {
   entryPointsSound: `${here}/entry-points-sound`,
   entryPointsBroken: `${here}/entry-points-broken`,
   entryPointsUnlinked: `${here}/entry-points-unlinked`,
+  entryPointsRefused: `${here}/entry-points-refused`,
   entryPointsLocalized: `${here}/entry-points-localized`,
   entryPointsUnsettled: `${here}/entry-points-unsettled`,
 } as const;

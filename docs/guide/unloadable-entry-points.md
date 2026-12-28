@@ -87,17 +87,34 @@ so when it does not resolve from `packageDir` the check throws instead.
   a consumer's import waits forever.
 - A module that ends the process while it is imported.
 
+## The package's own imports
+
+A relative path without an extension or to a folder, or a `#` specifier that
+`imports` does not define, is a finding when the file that writes it is the
+package's own:
+
+```js
+export * from './value'; // ERR_MODULE_NOT_FOUND
+export * from './lib'; // ERR_UNSUPPORTED_DIR_IMPORT
+import '#internal/value'; // ERR_PACKAGE_IMPORT_NOT_DEFINED
+```
+
+A bundler build passes, and `ng test` of every consumer fails, because Angular's
+test builder leaves packages to Node
+([semantic-components#1605](https://github.com/gridatek/semantic-components/issues/1605)).
+
 ## What is reported as not probed
 
 Reported, so an empty array still means everything was imported, and each can
 be acknowledged in `ignore` by its subpath:
 
-- **What Node's loader refuses before your code runs**: a package that does not
-  resolve, an extension or a directory import Node does not accept, JSON
-  imported without `with { type: 'json' }`, a named import a CommonJS module
-  does not expose to Node. A bundler resolves and links by its own rules, and a
-  server build bundles its dependencies, so Node's refusal alone does not mean a
-  consumer's import fails.
+- **What Node's loader refuses before your code runs**, other than the
+  package's own imports above: another package that does not resolve or a path
+  inside one, an extension Node does not know, JSON imported without
+  `with { type: 'json' }`, a named import a CommonJS module does not expose to
+  Node, and whatever a dependency imports. A bundler resolves and links by its
+  own rules, and a server build bundles its dependencies, so Node's refusal
+  alone does not mean a consumer's import fails.
 - **An import still running when `timeout` ran out** (30 seconds by default).
 - **A pattern subpath** such as `./locales/*`, which cannot be imported by its
   literal name.
