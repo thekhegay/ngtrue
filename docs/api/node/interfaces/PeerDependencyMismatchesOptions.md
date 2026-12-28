@@ -24,10 +24,16 @@ The directory holding the `package.json` to check.
 
 > `readonly` `optional` **sourceDir?**: `string`
 
-Defined in: [src/node/peer-dependency-mismatches.ts:17](https://github.com/thekhegay/ngtrue/blob/main/src/node/peer-dependency-mismatches.ts#L17)
+Defined in: [src/node/peer-dependency-mismatches.ts:23](https://github.com/thekhegay/ngtrue/blob/main/src/node/peer-dependency-mismatches.ts#L23)
 
 The directory holding the sources that SHIP, relative to `packageDir` or
-absolute. Defaults to `src`.
+absolute. Given, it is the only directory read.
+
+Without it, `src` is read and, for every secondary entry point, the folder
+its entry file is in. A secondary entry point is a subfolder of
+`packageDir` with an `ng-package.json`, or a `package.json` with an
+`ngPackage` key, which is how ng-packagr finds one. `node_modules`, `dist`,
+`coverage` and dot folders are not searched.
 
 ***
 
@@ -35,7 +41,7 @@ absolute. Defaults to `src`.
 
 > `readonly` `optional` **tsconfig?**: `string`
 
-Defined in: [src/node/peer-dependency-mismatches.ts:25](https://github.com/thekhegay/ngtrue/blob/main/src/node/peer-dependency-mismatches.ts#L25)
+Defined in: [src/node/peer-dependency-mismatches.ts:35](https://github.com/thekhegay/ngtrue/blob/main/src/node/peer-dependency-mismatches.ts#L35)
 
 A build tsconfig whose `exclude` says which files do not ship.
 
@@ -43,13 +49,17 @@ Prefer this to restating the list in [exclude](#exclude). The compiler already
 knows what is left out of the package, and a second copy means two lists
 that agree until someone adds a third kind of test file to one of them.
 
+`extends` is followed, a path or a package, until a file declares
+`exclude`, as TypeScript does: the nearest one wins, and its patterns are
+relative to the file that declares them.
+
 ***
 
 ### exclude?
 
 > `readonly` `optional` **exclude?**: readonly `string`[]
 
-Defined in: [src/node/peer-dependency-mismatches.ts:47](https://github.com/thekhegay/ngtrue/blob/main/src/node/peer-dependency-mismatches.ts#L47)
+Defined in: [src/node/peer-dependency-mismatches.ts:57](https://github.com/thekhegay/ngtrue/blob/main/src/node/peer-dependency-mismatches.ts#L57)
 
 Patterns for files to leave out, relative to `packageDir`. `*` matches
 within a path segment, `**` across segments, and a pattern that names a
@@ -77,7 +87,7 @@ list.
 
 > `readonly` `optional` **ignore?**: readonly `string`[]
 
-Defined in: [src/node/peer-dependency-mismatches.ts:53](https://github.com/thekhegay/ngtrue/blob/main/src/node/peer-dependency-mismatches.ts#L53)
+Defined in: [src/node/peer-dependency-mismatches.ts:63](https://github.com/thekhegay/ngtrue/blob/main/src/node/peer-dependency-mismatches.ts#L63)
 
 Packages to leave out of both directions, for the cases neither a manifest
 nor a source scan can settle — a peer that exists to pin a transitive

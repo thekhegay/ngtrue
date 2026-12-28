@@ -10,6 +10,17 @@ import { PartialDeclarationReader } from './partial-declarations.js';
 const subjects = (problems: readonly string[]): string[] => problems.map(problem => problem.split(' ')[0] as string);
 
 describe('globalAttributeInputs', () => {
+  it('names the package a gap comes from', async () => {
+    const gap = (owner: string) =>
+      `Panel (selector "x-panel", index.js) was not fully checked: ${owner} (@fixture/gappy 1.0.0) extends ` +
+      'mixin(Object), which could not be followed to a class. Check its inputs by hand, then add "Panel" to ignore.';
+
+    expect(await globalAttributeInputs({ packageDir: FIXTURES.declarationsCrossing })).toEqual([
+      gap('Watcher'),
+      gap('Sized'),
+    ]);
+  });
+
   it('follows a base behind a pattern with two stars', async () => {
     expect(await globalAttributeInputs({ packageDir: FIXTURES.stars })).toEqual([
       'Card (selector "x-card", fesm2022/card/card.mjs) has an input "title" inherited from TitledBase, and ' +

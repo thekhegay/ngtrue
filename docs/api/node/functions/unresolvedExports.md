@@ -4,7 +4,7 @@
 
 > **unresolvedExports**(`options`): readonly `string`[]
 
-Defined in: [src/node/unresolved-exports.ts:56](https://github.com/thekhegay/ngtrue/blob/main/src/node/unresolved-exports.ts#L56)
+Defined in: [src/node/unresolved-exports.ts:58](https://github.com/thekhegay/ngtrue/blob/main/src/node/unresolved-exports.ts#L58)
 
 Every subpath in `exports` that does not resolve to a file on disk, as one
 sentence each. An empty array is a pass.
@@ -28,11 +28,13 @@ invisible to a test suite that only ever imports, and to every developer on
 the team who only ever imports.
 
 A subpath containing `*` is checked by expansion: the pattern must match at
-least one real file. That is weaker than the literal case on purpose — a
-pattern stands for an open set, and the only thing that can be said about it
-from the filesystem is whether the set is empty. An empty one is a dead
-subpath and is reported; a pattern that matches a hundred files and misses
-the one a consumer wants cannot be seen from here.
+least one real file, and where the target has several stars, one in which
+they all stand for the same text, which is how Node fills them. That is
+weaker than the literal case on purpose — a pattern stands for an open set,
+and the only thing that can be said about it from the filesystem is whether
+the set is empty. An empty one is a dead subpath and is reported; a pattern
+that matches a hundred files and misses the one a consumer wants cannot be
+seen from here.
 
 What it does not check: that a resolved file is loadable. A `.js` that
 imports a missing sibling resolves perfectly and still throws on import.

@@ -1,0 +1,12 @@
+{
+  "name": "@fixture/declarations-crossing",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
+  },
+  "peerDependencies": {
+    "@angular/core": "^22.0.0",
+    "@fixture/gappy": "^1.0.0"
+  }
+}
