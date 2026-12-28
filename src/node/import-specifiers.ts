@@ -88,9 +88,39 @@
  * not counted, where `ts.preProcessFile` counts it.
  */
 export function importSpecifiers(source: string): readonly string[] {
-  const { code, literals } = lex(source);
-  return literals.filter(literal => inImportPosition(code, literal)).map(literal => literal.value);
+  return readImports(source).map(found => found.specifier);
 }
+
+/** A specifier, and whether the statement naming it is erased from the JavaScript. */
+export interface ImportFound {
+  readonly specifier: string;
+  readonly typeOnly: boolean;
+}
+
+/**
+ * {@link importSpecifiers} with the one thing about each that the check asks
+ * besides its name.
+ *
+ * `typeOnly` is said only of a statement that says so itself: `import type` and
+ * `export type … from`. `import { type A } from 'a'` is not one, since
+ * `verbatimModuleSyntax` keeps its `import 'a'`, and neither is `import('a').T`
+ * in a type position, which only a parser can tell from a dynamic import.
+ */
+export function readImports(source: string): readonly ImportFound[] {
+  const { code, literals } = lex(source);
+  return literals
+    .filter(literal => inImportPosition(code, literal))
+    .map(literal => ({ specifier: literal.value, typeOnly: TYPE_ONLY.test(code.slice(0, literal.start)) }));
+}
+
+/**
+ * The code in front of a specifier whose whole statement is about types: a
+ * clause after `import type` or `export type` up to its `from`, or
+ * `import type x = require(`. `import type from 'a'`, a default import named
+ * `type`, has no clause between the two and does not match.
+ */
+const TYPE_ONLY =
+  /(?<![\w$.#])(?:(?:import|export)\s+type(?![\w$])\s*(?:\{[^{}]*\}\s*|\*\s*(?:as\s+[^\s{}*,;=]+\s+)?|[^\s{}*,;=]+\s+)from|import\s+type\s+[^\s{}*,;=]+\s*=\s*require\s*\()\s*$/;
 
 /** A string or no-substitution template literal, with the quotes. */
 interface Literal {

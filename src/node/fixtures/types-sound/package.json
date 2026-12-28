@@ -1,0 +1,8 @@
+{
+  "name": "fixture-types-sound",
+  "version": "1.0.0",
+  "dependencies": {
+    "@types/geojson": "^7946.0.0",
+    "@types/scope__values": "^1.0.0"
+  }
+}

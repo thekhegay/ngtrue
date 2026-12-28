@@ -207,6 +207,19 @@ describe('peerDependencyMismatches', () => {
     ]);
   });
 
+  describe('`@types` packages', () => {
+    it('stand for a package every import of which is type-only, and are used by it', () => {
+      expect(peerDependencyMismatches({ packageDir: FIXTURES.typesSound })).toEqual([]);
+    });
+
+    it('do not stand for a package imported as a value, and are not called unused beside it', () => {
+      expect(peerDependencyMismatches({ packageDir: FIXTURES.typesBroken })).toEqual([
+        '@scope/values is imported by src/index.ts and is declared nowhere in the manifest.',
+        'geojson is imported by src/index.ts (and 1 more) and is declared nowhere in the manifest.',
+      ]);
+    });
+  });
+
   describe('secondary entry points', () => {
     const inTesting =
       'undeclared-testing is imported by testing/src/harness.ts and is declared nowhere in the manifest.';

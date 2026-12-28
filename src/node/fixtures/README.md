@@ -17,7 +17,9 @@ somewhere else. `secondary/` is an Angular CLI library with secondary entry poin
 importing something the manifest does not declare: one keeps its sources in
 `src/`, one beside its `ng-package.json`, one is declared by the `ngPackage` key
 of a `package.json`. Its `dist/` holds a copy of an entry point, which must not
-be read. `stylesheets/` is a package only a Sass compiler can import,
+be read. `types-sound/` imports only the types of packages it declares as
+`@types/*`; `types-broken/` declares the same and imports a value too.
+`stylesheets/` is a package only a Sass compiler can import,
 which `unresolvableTypes` has to report as unprobed rather than pass.
 `stylesheets-sound/` holds the stylesheet subpaths that two real packages got
 reported for — ng-zorro-antd's `less` wildcards and angular-split's `css` theme
