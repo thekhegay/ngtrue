@@ -24,7 +24,8 @@
  * written when the release pull request is cut, so a feat or fix merged into
  * main after that would ship in the tag with no line anywhere: the next
  * section starts from the new tag. It refuses until the section names every
- * such commit, and the cure is to run Release PR again with the same bump.
+ * such commit. The cure is to revert the release commit, as
+ * `chore: revert vX.Y.Z`, and run Release PR again with the same bump.
  */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -200,7 +201,8 @@ function check() {
       [
         `CHANGELOG.md misses ${missing.length} commit(s) that would ship in v${PKG.version}:`,
         ...missing.map(line => `  ${line.slice(0, 7)} ${line.slice(41)}`),
-        'main moved after the release pull request was cut. Run Release PR again with the same bump.',
+        'main moved after the release pull request was cut. Revert the release commit, as',
+        `chore: revert v${PKG.version}, and run Release PR again with the same bump.`,
       ].join('\n'),
     );
   }
