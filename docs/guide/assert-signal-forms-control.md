@@ -95,6 +95,10 @@ cannot be evaluated until the earlier ones hold.
 | `touch-marks-touched`   | Emitting `touch` marks the field touched                                |
 | `focus-reaches-control` | Asking the field to focus the control leaves focus on it or inside it   |
 
+A `touch` with no `emit()`, such as `outputFromObservable()`, cannot be fired
+by the check. It moves focus into the control and out again instead, and the
+field has to come out touched.
+
 The id is on the thrown error, so a test can assert which rule failed rather
 than matching prose that will get reworded:
 

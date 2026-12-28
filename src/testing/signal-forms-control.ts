@@ -262,6 +262,10 @@ export interface SignalFormsControlOptions {
  * moment: a control leaning on such an exposure passes after the other
  * component has rendered in the same run and fails without it.
  *
+ * A `touch` with no `emit()`, such as `outputFromObservable()`, is one only
+ * the control can fire. The check moves focus into the control and out again
+ * instead, and the field has to come out touched.
+ *
  * ## What it does not check, and why
  *
  * **It cannot turn `readonly` or `disabled` on.** Those states come from the
@@ -546,19 +550,26 @@ export async function assertSignalFormsControl<T>(
   }
   // Any one of them: Angular subscribes to the control's own `touch` and to
   // every one its host directives expose, so emitting the first is enough.
-  (read(node, (control.outputs.get('touch') ?? [])[0] as Member) as OutputEmitterRef<void>).emit();
-  await flush(fixture);
-  if (!state.touched()) {
-    throw new SignalFormsControlError(
-      'touch-marks-touched',
-      control.label,
-      `${control.name} emitted \`touch\` and the field is still untouched.\n\n` +
-        'The definitions say Angular subscribes to it, and Angular did not. The usual cause is\n' +
-        "a directive the template applies by hand that is also one of the control's host\n" +
-        "directives: Angular then treats it as the template's own and drops the exposure the\n" +
-        'control declared, which nothing in a definition shows. The other is an emitter\n' +
-        'replaced after Angular subscribed to the one the instance started with.',
-    );
+  const emitter = (control.outputs.get('touch') ?? [])
+    .map(member => read(node, member) as Partial<OutputEmitterRef<void>>)
+    .find(output => typeof output.emit === 'function');
+  if (emitter === undefined) {
+    await requireBlurMarksTouched(fixture, control, node, state);
+  } else {
+    emitter.emit?.();
+    await flush(fixture);
+    if (!state.touched()) {
+      throw new SignalFormsControlError(
+        'touch-marks-touched',
+        control.label,
+        `${control.name} emitted \`touch\` and the field is still untouched.\n\n` +
+          'The definitions say Angular subscribes to it, and Angular did not. The usual cause is\n' +
+          "a directive the template applies by hand that is also one of the control's host\n" +
+          "directives: Angular then treats it as the template's own and drops the exposure the\n" +
+          'control declared, which nothing in a definition shows. The other is an emitter\n' +
+          'replaced after Angular subscribed to the one the instance started with.',
+      );
+    }
   }
 
   // 10. Focus reaches the control. After `touch`, because moving focus in and
@@ -634,6 +645,49 @@ async function requireWriteKeepsPristine<T>(
         PROBE_HINT[source],
     );
   }
+}
+
+/**
+ * Rule 9 for a `touch` with no `emit()`, such as `outputFromObservable()`:
+ * Angular subscribes to it like any output, and only the control can make it
+ * fire. So the check does what a user does, focus in and out, and reads the
+ * field.
+ */
+async function requireBlurMarksTouched<T>(
+  fixture: ComponentFixture<T>,
+  control: LocatedControl,
+  node: DebugElement,
+  state: FieldState<unknown>,
+): Promise<void> {
+  const ownerDocument = (node.nativeElement as Element).ownerDocument;
+  // Focus that is already there would not arrive again.
+  blur(ownerDocument.activeElement);
+  try {
+    control.formField.focus();
+    await flush(fixture);
+    blur(ownerDocument.activeElement);
+    await flush(fixture);
+  } catch (error) {
+    throw new SignalFormsControlError(
+      'touch-marks-touched',
+      control.label,
+      `${control.name}'s \`touch\` has no \`emit()\`, so it was tried by moving focus into the control\n` +
+        'and out again, and that threw:\n\n' +
+        indent(messageOf(error)),
+      { cause: error },
+    );
+  }
+  if (state.touched()) return;
+  throw new SignalFormsControlError(
+    'touch-marks-touched',
+    control.label,
+    `${control.name}'s \`touch\` has no \`emit()\`, as one made by \`outputFromObservable()\` has none, so\n` +
+      'the check could not fire it. It moved focus into the control and out again instead, and\n' +
+      'the field is still untouched.\n\n' +
+      'Either the observable does not emit on blur, or focus never got inside. A control whose\n' +
+      '`touch` follows something else cannot be judged here: emit it on blur, or declare\n' +
+      '`touch = output<void>()` and call `emit()` where the observable would have fired.',
+  );
 }
 
 /**
