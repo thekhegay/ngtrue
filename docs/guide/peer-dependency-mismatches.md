@@ -20,6 +20,16 @@ Prefer `tsconfig` to a hand-written list. The compiler already knows which
 files are left out of the package; restating it here gives you two lists that
 agree until somebody adds a third kind of test file to one of them.
 
+## Secondary entry points
+
+With no `sourceDir`, the check reads `src` and the sources of every secondary
+entry point: a subfolder holding an `ng-package.json`, or a `package.json` with
+an `ngPackage` key. From each it reads the folder of the entry file, so both
+`testing/src/` and `testing/` itself work. `node_modules`, `dist`, `coverage`
+and dot folders are not searched.
+
+A `sourceDir` you pass is the only directory read.
+
 ## A subtree that ships and runs somewhere else
 
 An Angular library with schematics imports `@angular-devkit/schematics` and
@@ -105,7 +115,7 @@ because `paths` is not read: list it in `ignore`.
 
 ## A scan that read nothing says so
 
-When every file under `sourceDir` is excluded, or none is TypeScript, the
+When every file the check would read is excluded, or none is TypeScript, the
 result is one sentence saying nothing was checked — not `[]`, which would be a
 pass on a question nobody asked.
 

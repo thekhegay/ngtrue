@@ -10,6 +10,7 @@ const here = import.meta.dirname;
 export const FIXTURES = {
   sound: `${here}/sound`,
   broken: `${here}/broken`,
+  secondary: `${here}/secondary`,
   noExports: `${here}/no-exports`,
   nameless: `${here}/nameless`,
   stylesheets: `${here}/stylesheets`,

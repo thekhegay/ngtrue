@@ -13,7 +13,11 @@ only spells an import, and the two shapes a lexer most easily misreads, in front
 of a real import of every form, because a scanner is wrong in two directions and
 only that order shows both; and its schematics subtree imports a package the
 Angular CLI supplies, which is a finding until `exclude` says the subtree runs
-somewhere else. `stylesheets/` is a package only a Sass compiler can import,
+somewhere else. `secondary/` is an Angular CLI library with secondary entry points, each
+importing something the manifest does not declare: one keeps its sources in
+`src/`, one beside its `ng-package.json`, one is declared by the `ngPackage` key
+of a `package.json`. Its `dist/` holds a copy of an entry point, which must not
+be read. `stylesheets/` is a package only a Sass compiler can import,
 which `unresolvableTypes` has to report as unprobed rather than pass.
 `stylesheets-sound/` holds the stylesheet subpaths that two real packages got
 reported for — ng-zorro-antd's `less` wildcards and angular-split's `css` theme

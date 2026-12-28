@@ -1,0 +1,8 @@
+{
+  "name": "fixture-secondary",
+  "version": "1.0.0",
+  "peerDependencies": {
+    "only-testing": "^1.0.0",
+    "rxjs": "^7.0.0"
+  }
+}

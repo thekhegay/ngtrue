@@ -160,6 +160,25 @@ describe('peerDependencyMismatches', () => {
     ]);
   });
 
+  describe('secondary entry points', () => {
+    const inTesting =
+      'undeclared-testing is imported by testing/src/harness.ts and is declared nowhere in the manifest.';
+    const inFlat = 'undeclared-flat is imported by flat/public-api.ts and is declared nowhere in the manifest.';
+    const inKeyed = 'undeclared-keyed is imported by keyed/src/public_api.ts and is declared nowhere in the manifest.';
+
+    it('are read with no `sourceDir`, from the folder of each entry file', () => {
+      // `only-testing` is a peer no file under `src/` imports, and `dist/` holds
+      // an entry point that must not be read: both are settled by this answer.
+      expect(peerDependencyMismatches({ packageDir: FIXTURES.secondary })).toEqual([inFlat, inKeyed, inTesting]);
+    });
+
+    it('are left alone when `sourceDir` says what to read', () => {
+      expect(peerDependencyMismatches({ packageDir: FIXTURES.secondary, sourceDir: 'src' })).toEqual([
+        'only-testing is declared as a peer dependency and no shipped source imports it.',
+      ]);
+    });
+  });
+
   it('drops both directions for a package named in `ignore`', () => {
     const problems = peerDependencyMismatches({
       packageDir: FIXTURES.broken,
