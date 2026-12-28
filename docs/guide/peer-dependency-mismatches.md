@@ -20,6 +20,11 @@ Prefer `tsconfig` to a hand-written list. The compiler already knows which
 files are left out of the package; restating it here gives you two lists that
 agree until somebody adds a third kind of test file to one of them.
 
+`extends` is followed, a path or a package, until a file declares `exclude`, so
+a `tsconfig.lib.prod.json` that only extends the library's own config works. The
+nearest `exclude` wins and its patterns are relative to the file that declares
+them, as TypeScript reads them.
+
 ## Secondary entry points
 
 With no `sourceDir`, the check reads `src` and the sources of every secondary

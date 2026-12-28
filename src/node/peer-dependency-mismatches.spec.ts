@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { FIXTURES } from './fixtures/paths.js';
@@ -106,6 +109,50 @@ describe('peerDependencyMismatches', () => {
     expect(() =>
       peerDependencyMismatches({ packageDir: FIXTURES.sound, tsconfig: 'tsconfig.everything.json' }),
     ).toThrow(/declares no `exclude`/);
+  });
+
+  describe('a `tsconfig` that extends another', () => {
+    const vitest = 'vitest is imported by src/index.spec.ts and is declared nowhere in the manifest.';
+    const check = (tsconfig: string): readonly string[] =>
+      peerDependencyMismatches({ packageDir: FIXTURES.sound, tsconfig });
+
+    it('inherits the `exclude` of its base', () => {
+      expect(check('tsconfig.prod.json')).toEqual([]);
+    });
+
+    it('reads inherited patterns from the file that declares them, the last base first', () => {
+      // `config/tsconfig.base.json` says `../src/**`, which means something only
+      // from `config/`. The base listed before it would leave the specs in.
+      expect(check('tsconfig.chain.json')).toEqual([]);
+    });
+
+    it('lets the nearest `exclude` win', () => {
+      expect(check('tsconfig.override.json')).toEqual([vitest]);
+    });
+
+    it('follows a base that is a package', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'ngtrue-'));
+      try {
+        const write = (file: string, content: string): void => {
+          mkdirSync(dirname(join(dir, file)), { recursive: true });
+          writeFileSync(join(dir, file), content);
+        };
+        write('package.json', '{ "name": "consumer" }');
+        write('src/index.ts', 'export const one = 1;');
+        write('src/index.spec.ts', "import 'vitest';");
+        write('tsconfig.json', '{ "extends": "@fixture/base" }');
+        write('node_modules/@fixture/base/package.json', '{ "exports": { ".": "./tsconfig.json" } }');
+        write('node_modules/@fixture/base/tsconfig.json', '{ "exclude": ["../../../src/**/*.spec.ts"] }');
+
+        expect(peerDependencyMismatches({ packageDir: dir, tsconfig: 'tsconfig.json' })).toEqual([]);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('still refuses a chain that declares no `exclude`', () => {
+      expect(() => check('tsconfig.inherits-nothing.json')).toThrow(/declares no `exclude`/);
+    });
   });
 
   describe('`exclude` beside a `tsconfig`', () => {
