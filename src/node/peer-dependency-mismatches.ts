@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { builtinModules } from 'node:module';
-import { dirname, join, posix, relative, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { builtinModules, createRequire } from 'node:module';
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 
 import { importSpecifiers } from './import-specifiers.js';
 import { dependencyRecord, readManifest } from './manifest.js';
@@ -27,6 +27,10 @@ export interface PeerDependencyMismatchesOptions {
    * Prefer this to restating the list in {@link exclude}. The compiler already
    * knows what is left out of the package, and a second copy means two lists
    * that agree until someone adds a third kind of test file to one of them.
+   *
+   * `extends` is followed, a path or a package, until a file declares
+   * `exclude`, as TypeScript does: the nearest one wins, and its patterns are
+   * relative to the file that declares them.
    */
   readonly tsconfig?: string;
   /**
@@ -162,11 +166,9 @@ export function peerDependencyMismatches(options: PeerDependencyMismatchesOption
   const packageDir = resolve(options.packageDir);
   const manifest = readManifest(packageDir);
 
-  const excluded = matcher(
-    options.tsconfig === undefined
-      ? (options.exclude ?? DEFAULT_EXCLUDE)
-      : [...excludeFrom(packageDir, options.tsconfig), ...(options.exclude ?? [])],
-  );
+  const listed = matcher(options.exclude ?? (options.tsconfig === undefined ? DEFAULT_EXCLUDE : []));
+  const configured = options.tsconfig === undefined ? null : excludeFrom(packageDir, options.tsconfig);
+  const excluded = (file: string): boolean => listed(file) || (configured?.(file) ?? false);
   const ignored = new Set(options.ignore ?? []);
   const self = typeof manifest.name === 'string' ? manifest.name : null;
 
@@ -305,16 +307,65 @@ function entryFileOf(folder: string): string | null {
   return typeof entryFile === 'string' ? entryFile : 'src/public_api.ts';
 }
 
-function excludeFrom(packageDir: string, tsconfig: string): readonly string[] {
+/** Whether the `exclude` a build tsconfig declares or inherits leaves a file out. */
+function excludeFrom(packageDir: string, tsconfig: string): (file: string) => boolean {
   const path = resolve(packageDir, tsconfig);
-  const parsed = JSON.parse(readJsonWithComments(path)) as { exclude?: unknown };
-  if (!Array.isArray(parsed.exclude) || parsed.exclude.length === 0) {
+  const declared = declaredExclude(path, []);
+  if (declared === null || declared.patterns.length === 0) {
     throw new Error(
       `ngtrue: ${path} declares no \`exclude\`, so this check would read the files that do not ship. ` +
         'Either exclude them there, or pass `exclude` here and accept the second copy of the list.',
     );
   }
-  return parsed.exclude.filter((pattern): pattern is string => typeof pattern === 'string');
+  // Real paths on both sides: a base config from a linked package resolves to
+  // where it really is, and the two have to be measured from the same place.
+  const root = realpathSync(packageDir);
+  const tests = declared.patterns.map(pattern => {
+    // `${configDir}` is the one spelling that means the config the build was
+    // given rather than the file it is written in.
+    const templated = pattern.startsWith('${configDir}/');
+    const base = realpathSync(templated ? dirname(path) : declared.dir);
+    const test = matcher([templated ? pattern.slice('${configDir}/'.length) : pattern]);
+    return (file: string) => test(fromPackageDir(base, join(root, file)));
+  });
+  return (file: string) => tests.some(test => test(file));
+}
+
+/** The `exclude` in force for a tsconfig, and the directory of the file that declares it. */
+function declaredExclude(path: string, chain: readonly string[]): { patterns: string[]; dir: string } | null {
+  if (chain.includes(path)) throw new Error(`ngtrue: ${path} extends itself.`);
+  const parsed = JSON.parse(readJsonWithComments(path)) as { exclude?: unknown; extends?: unknown };
+  if (parsed.exclude !== undefined) {
+    const patterns = Array.isArray(parsed.exclude) ? (parsed.exclude as unknown[]) : [];
+    return { patterns: patterns.filter(pattern => typeof pattern === 'string'), dir: dirname(path) };
+  }
+  const bases: unknown[] = Array.isArray(parsed.extends) ? parsed.extends : [parsed.extends];
+  // A later base overrides an earlier one, so the search starts at the end.
+  for (const base of bases.filter(base => typeof base === 'string').reverse()) {
+    const declared = declaredExclude(baseConfig(path, base), [...chain, path]);
+    if (declared !== null) return declared;
+  }
+  return null;
+}
+
+/** The file an `extends` entry names. */
+function baseConfig(from: string, base: string): string {
+  const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+  if (base.startsWith('.') || isAbsolute(base)) {
+    const path = resolve(dirname(from), base);
+    for (const candidate of [path, `${path}.json`]) if (isFile(candidate)) return candidate;
+  } else {
+    const require = createRequire(from);
+    for (const candidate of [base, `${base}.json`, `${base}/tsconfig.json`]) {
+      try {
+        const found = require.resolve(candidate);
+        if (found.endsWith('.json')) return found;
+      } catch {
+        // The next spelling, and the error below when none of them resolves.
+      }
+    }
+  }
+  throw new Error(`ngtrue: ${from} extends '${base}', which does not resolve, so what it excludes cannot be read.`);
 }
 
 /**
