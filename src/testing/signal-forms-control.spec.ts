@@ -763,6 +763,26 @@ describe('assertSignalFormsControl', () => {
       expect(error.rule).toBe('touch-marks-touched');
       expect(error.message).toContain('outputFromObservable()');
     });
+
+    it('refuses a field that was touched by the focus it had to clear first', async () => {
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      try {
+        const error = await errorFrom(
+          assertSignalFormsControl(() => {
+            const fixture = create(SilentObservable, '<silent-observable [formField]="form.field" />')();
+            outside.addEventListener('blur', () => fieldOf(fixture).markAsTouched());
+            outside.focus();
+            return fixture;
+          }),
+        );
+
+        expect(error.rule).toBe('touch-marks-touched');
+        expect(error.message).toContain('before this rule could be');
+      } finally {
+        outside.remove();
+      }
+    });
   });
 
   describe('a control that throws on the default probe', () => {

@@ -297,11 +297,14 @@ function secondarySourceDirs(
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith('.') || NOT_SEARCHED.has(entry.name)) continue;
     const folder = join(dir, entry.name);
+    // A library under `fixtures/` is test data, however complete it looks, and
+    // its manifest may be broken on purpose: it is not even read.
+    if (excluded(fromPackageDir(packageDir, join(folder, 'ng-package.json')))) continue;
     const entryFile = entryFileOf(folder);
     if (entryFile !== null) {
-      const path = resolve(folder, entryFile);
-      // A library under `fixtures/` is test data, however complete it looks.
-      if (!excluded(fromPackageDir(packageDir, path))) out.push(dirname(path));
+      const sourceDir = dirname(resolve(folder, entryFile));
+      // Sources of another package say nothing about this manifest.
+      if (!fromPackageDir(packageDir, sourceDir).startsWith('..')) out.push(sourceDir);
     }
     secondarySourceDirs(packageDir, excluded, folder, out);
   }

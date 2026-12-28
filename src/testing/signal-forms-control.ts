@@ -662,6 +662,16 @@ async function requireBlurMarksTouched<T>(
   const ownerDocument = (node.nativeElement as Element).ownerDocument;
   // Focus that is already there would not arrive again.
   blur(ownerDocument.activeElement);
+  await flush(fixture);
+  if (state.touched()) {
+    throw new SignalFormsControlError(
+      'touch-marks-touched',
+      control.label,
+      'The field was touched as focus left the element that had it, before this rule could be\n' +
+        'probed, so a pass would have meant nothing.\n\n' +
+        'Give this assertion a fixture of its own, freshly created and with nothing in it focused.',
+    );
+  }
   try {
     control.formField.focus();
     await flush(fixture);

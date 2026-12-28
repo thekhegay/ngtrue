@@ -108,9 +108,18 @@ export interface ImportFound {
  */
 export function readImports(source: string): readonly ImportFound[] {
   const { code, literals } = lex(source);
+  // Each specifier is judged by the code from the last `import` or `export` in
+  // front of it: from the start of the file, a long barrel is read over again
+  // for every line in it.
+  const keywords = [...code.matchAll(/(?<![\w$.#])(?:import|export)(?![\w$])/g)].map(match => match.index);
+  let passed = 0;
   return literals
     .filter(literal => inImportPosition(code, literal))
-    .map(literal => ({ specifier: literal.value, typeOnly: TYPE_ONLY.test(code.slice(0, literal.start)) }));
+    .map(literal => {
+      while (passed < keywords.length && (keywords[passed] as number) < literal.start) passed++;
+      const statement = code.slice(keywords[passed - 1] ?? literal.start, literal.start);
+      return { specifier: literal.value, typeOnly: TYPE_ONLY.test(statement) };
+    });
 }
 
 /**
@@ -120,7 +129,7 @@ export function readImports(source: string): readonly ImportFound[] {
  * `type`, has no clause between the two and does not match.
  */
 const TYPE_ONLY =
-  /(?<![\w$.#])(?:(?:import|export)\s+type(?![\w$])\s*(?:\{[^{}]*\}\s*|\*\s*(?:as\s+[^\s{}*,;=]+\s+)?|[^\s{}*,;=]+\s+)from|import\s+type\s+[^\s{}*,;=]+\s*=\s*require\s*\()\s*$/;
+  /^(?:(?:import|export)\s+type(?![\w$])\s*(?:\{[^{}]*\}\s*|\*\s*(?:as\s+[^\s{}*,;=]+\s+)?|[^\s{}*,;=]+\s+)from|import\s+type\s+[^\s{}*,;=]+\s*=\s*require\s*\()\s*$/;
 
 /** A string or no-substitution template literal, with the quotes. */
 interface Literal {

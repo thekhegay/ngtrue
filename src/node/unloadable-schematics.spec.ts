@@ -156,6 +156,8 @@ describe('unloadableSchematics', { timeout: 30_000 }, () => {
           'is an object, not a function — the devkit accepts it and the CLI fails when it runs it.',
         '@fixture/schematics-faults:missing-export (schematics) does not load — ' +
           'Schematic "missing-export" cannot resolve the factory. Its factory is "./factories#renamed".',
+        '@fixture/schematics-faults:extends-missing (schematics) does not load — ' +
+          'Schematic "missing-export" cannot resolve the factory.',
         '@fixture/schematics-faults:missing-schema (schematics) does not load — ' +
           'Path "node_modules/@fixture/schematics-faults/schemas/never-copied.json" does not exist.',
         '@fixture/schematics-faults:missing-module (schematics) does not load — ' +

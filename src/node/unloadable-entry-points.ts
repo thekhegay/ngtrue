@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { exportTargets, PACKAGE_NAME, readManifest, type ExportTarget } from './manifest.js';
@@ -253,7 +253,7 @@ export async function unloadableEntryPoints(options: UnloadableEntryPointsOption
   let evaluated = 0;
   for (const subpath of subpaths) {
     const verdict = verdicts.get(subpath) as Verdict;
-    if (verdict.kind !== 'unprobed') evaluated++;
+    if (verdict.kind === 'loaded' || verdict.kind === 'finding') evaluated++;
     if (verdict.kind === 'loaded') continue;
     if (ignored.has(subpath)) {
       used.add(subpath);
@@ -286,10 +286,11 @@ export async function unloadableEntryPoints(options: UnloadableEntryPointsOption
 /** The JIT compiler, which every unlinked partial declaration falls back to. */
 const COMPILER = '@angular/compiler';
 
-/** What one subpath came to. `loaded` and `finding` were evaluated; `unprobed` was not. */
+/** What one subpath came to. `loaded` and `finding` were evaluated; `refused` and `unprobed` were not. */
 type Verdict =
   | { readonly kind: 'loaded' }
   | { readonly kind: 'finding'; readonly text: string }
+  | { readonly kind: 'refused'; readonly text: string }
   | { readonly kind: 'unprobed'; readonly text: string };
 
 /**
@@ -576,7 +577,7 @@ function thrownVerdict(specifier: string, error: Thrown, root: string): Verdict 
   const frames = framesOf(error.stack);
   if (frames[0]?.startsWith('node:internal/modules/')) {
     const own = ownImportRefused(specifier, error, root);
-    if (own !== null) return { kind: 'finding', text: own };
+    if (own !== null) return { kind: 'refused', text: own };
     return {
       kind: 'unprobed',
       text:
@@ -658,8 +659,8 @@ function ownImportRefused(specifier: string, error: Thrown, root: string): strin
   // into `node_modules`: what is left is the package's own path.
   const target = fileURLToPath(error.url);
   if (!ownFile(target, root)) return null;
-  const bundled = [target, `${target}.js`, `${target}.mjs`, `${target}.cjs`, join(target, 'index.js')].some(path =>
-    existsSync(path),
+  const bundled = ['.js', '.mjs', '.cjs', '/index.js', '/index.mjs', '/package.json'].some(rest =>
+    existsSync(`${target.replace(/[\\/]$/, '')}${rest}`),
   );
   return (
     `${specifier}: Node refuses an import in ${from} - ${headline(error)}. ` +

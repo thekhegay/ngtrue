@@ -203,13 +203,27 @@ describe('unloadableEntryPoints', { timeout: 30_000 }, () => {
         expect.stringContaining(`${refused('hash', 'hash.js')}\`TypeError [ERR_PACKAGE_IMPORT_NOT_DEFINED]`),
         expect.stringContaining(`${refused('spaced', 'a b/inner.js')}\`Error [ERR_MODULE_NOT_FOUND]`),
         expect.stringContaining(`${refused('gone', 'gone.js')}\`Error [ERR_MODULE_NOT_FOUND]`),
+        expect.stringContaining(`${refused('empty', 'empty.js')}\`Error [ERR_UNSUPPORTED_DIR_IMPORT]`),
         expect.stringMatching(/^fixture-entry-points-refused\/deep was not probed: /),
         expect.stringMatching(/^fixture-entry-points-refused\/dependency was not probed: /),
+        expect.stringMatching(/^no entry point was imported/),
       ]);
       expect(problems[0]).toContain(passes);
       expect(problems[1]).toContain(passes);
       expect(problems[2]).toContain('A build that reads it from a tsconfig `paths` passes');
       expect(problems[4]).toContain("No file is there, so a consumer's import fails.");
+      expect(problems[5]).toContain("No file is there, so a consumer's import fails.");
+    });
+
+    it('does not count them as evaluated, so ignoring them all is no pass', async () => {
+      const ignore = ['extensionless', 'folder', 'hash', 'spaced', 'gone', 'empty', 'deep', 'dependency'];
+
+      expect(
+        await unloadableEntryPoints({
+          packageDir: FIXTURES.entryPointsRefused,
+          ignore: ignore.map(subpath => `./${subpath}`),
+        }),
+      ).toEqual([expect.stringMatching(/^no entry point was imported/)]);
     });
 
     it('reads them the same through a linked package in a folder with a space', async () => {

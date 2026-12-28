@@ -145,14 +145,15 @@ export function dependencyRecord(value: unknown): Readonly<Record<string, string
 /**
  * The paths a target with `*` stands for, relative to the package. Node writes
  * one text into every star, slashes included, so each later star has to match
- * what the first one did.
+ * what the first one did. The group around the reference keeps a digit after
+ * the star out of its number.
  */
 export function starPattern(target: string): RegExp {
   const [head, ...rest] = target
     .slice(2)
     .split('*')
     .map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
-  return new RegExp(`^${head as string}(.*)${rest.join('\\1')}$`, 's');
+  return new RegExp(`^${head as string}(.*)${rest.join('(?:\\1)')}$`, 's');
 }
 
 /**

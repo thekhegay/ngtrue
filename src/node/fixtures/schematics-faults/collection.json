@@ -13,6 +13,11 @@
       "description": "Names an export the module does not have.",
       "factory": "./factories#renamed"
     },
+    "extends-missing": {
+      "description": "Runs the factory of the entry it extends, whatever its own says.",
+      "extends": "missing-export",
+      "factory": "./factories#fine"
+    },
     "missing-schema": {
       "description": "Declares a schema the build never copied.",
       "factory": "./factories#fine",

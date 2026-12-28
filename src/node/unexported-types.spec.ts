@@ -156,13 +156,17 @@ describe('unexportedTypes', () => {
   it('does not judge a name the package passes on from a dependency that is not installed', async () => {
     // `named.d.ts` re-exports in each way there is, `star.d.ts` passes on
     // everything, and `plain.d.ts` passes on an installed package only. What is
-    // left is the two names those modules really do not export.
+    // left is the two names those modules really do not export, a name
+    // `mixed.d.ts` takes from a file that is not there, and a default, which no
+    // `export *` passes on.
     const missing = (member: string, name: string, module: string) =>
       `fixture-unexported-reexports: Widget.${member} names ${name}, which does not resolve — ` +
       `'./${module}.js' exports nothing by that name.`;
     expect(await unexportedTypes({ packageDir: FIXTURES.unexportedReexports })).toEqual([
       missing('gone', 'Gone', 'plain'),
       missing('lost', 'Lost', 'named'),
+      missing('claimed', 'Claimed', 'mixed'),
+      missing('noDefault', 'default', 'star'),
     ]);
   });
 
