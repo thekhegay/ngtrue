@@ -147,6 +147,10 @@ export interface UnexportedTypesOptions {
  * `implements` clauses, since a class re-declares every member an interface
  * promises and the interface's name is never needed to use it; and the operand
  * of `keyof`, whose result is a union of literal keys with no name left in it.
+ * The object of `(typeof SIZES)[number]` or `(typeof MAP)[keyof typeof MAP]` is
+ * skipped on the same grounds when the whole access comes out as literals: the
+ * consumer names the union through the alias and never needs `SIZES`. Where it
+ * comes out as an object, or as members of an enum, it is read like any other.
  * A type exported under an alias whose whole body is a bare reference —
  * `export type A = B` — makes `B` nameable as `A`, and is counted that way.
  *
@@ -531,6 +535,16 @@ function read(
     // the operand reaches a consumer, so nothing in it can be a finding. ngwr's
     // `WrCropArrow = keyof typeof ARROWS` is the case that settled it.
     if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.KeyOfKeyword) return;
+    // The same for `(typeof X)[number]` when literals are all that comes out.
+    // The index is still read: it can name a type of its own.
+    if (
+      ts.isIndexedAccessTypeNode(node) &&
+      isTypeQuery(ts, node.objectType) &&
+      isLiteralsOnly(ts, checker.getTypeFromTypeNode(node))
+    ) {
+      visit(node.indexType, specifier, owner);
+      return;
+    }
     if (ts.isTypeReferenceNode(node)) check(node.typeName, specifier, owner, 'names');
     else if (ts.isTypeQueryNode(node)) check(node.exprName, specifier, owner, 'names');
     else if (ts.isImportTypeNode(node)) {
@@ -691,6 +705,24 @@ function read(
   }
 
   return { problems, loaded };
+}
+
+function isTypeQuery(ts: TypeScript, node: TS.TypeNode): boolean {
+  return ts.isParenthesizedTypeNode(node) ? isTypeQuery(ts, node.type) : ts.isTypeQueryNode(node);
+}
+
+/** Literals, `null` and `undefined`. An enum member is not one: its type is the enum's, by name. */
+function isLiteralsOnly(ts: TypeScript, type: TS.Type): boolean {
+  if (type.flags & ts.TypeFlags.EnumLiteral) return false;
+  if (type.isUnion()) return type.types.every(member => isLiteralsOnly(ts, member));
+  const literal =
+    ts.TypeFlags.StringLiteral |
+    ts.TypeFlags.NumberLiteral |
+    ts.TypeFlags.BigIntLiteral |
+    ts.TypeFlags.BooleanLiteral |
+    ts.TypeFlags.Null |
+    ts.TypeFlags.Undefined;
+  return (type.flags & literal) !== 0;
 }
 
 /** `ɵɵComponentDeclaration` and `ɵɵDirectiveDeclaration` both carry `HostDirectives` ninth. */

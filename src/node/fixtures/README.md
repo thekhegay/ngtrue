@@ -62,7 +62,9 @@ what the check skips — a `ɵ`-prefixed constant and a namespace holding one
 declaration file is from a different build and imports, by the package's own
 name, something its neighbour did not have yet; `unexported-wildcard/` has a
 type exported only through a pattern subpath and a subpath with no
-declarations, so what is read can be told apart from what is acknowledged.
+declarations, so what is read can be told apart from what is acknowledged;
+`unexported-literals/` indexes constants it does not export, with literals
+coming out of two of them and something that needs a name out of the rest.
 
 `declarations-sound/` and `declarations-broken/` are little Angular libraries
 for `globalAttributeInputs`. Their sources are committed and their `dist/` is

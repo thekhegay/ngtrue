@@ -37,6 +37,7 @@ export const FIXTURES = {
   unexportedDangling: `${here}/unexported-dangling`,
   unexportedWildcard: `${here}/unexported-wildcard`,
   unexportedStale: `${here}/unexported-stale`,
+  unexportedLiterals: `${here}/unexported-literals`,
   importsSound: `${here}/imports-sound`,
   importsBroken: `${here}/imports-broken`,
   importsUninstalled: `${here}/imports-uninstalled`,
